@@ -7,8 +7,9 @@ average pooling keep the model small enough for int8 TinyML deployment.
 
 Gole Number System™ by eSetu Solutions Pvt. Ltd. – https://www.esetu.in
 """
-import os, sys
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from common import IMG  # noqa: E402
 
 
