@@ -135,6 +135,153 @@
       "note": "host-measured only; physical device BLOCKED"
     },
     "arena_estimate_bytes_calculated": 42048,
-    "output_order_note": "TFLite lists modifier output first; evaluation sorts outputs by tensor name so main precedes modifier. Deployment code must do the same."
+    "output_order_note": "TFLite lists modifier output first; evaluation sorts outputs by tensor name so main precedes modifier. Deployment code must do the same.",
+    "size_reduction_percent_int8_vs_float32": 34.13695819440882,
+    "output_order_clarification": {
+      "raw_interpreter_order": [
+        "modifier (units) StatefulPartitionedCall_1:1",
+        "main (tens) StatefulPartitionedCall_1:0"
+      ],
+      "sorted_by_tensor_name_order": [
+        "main (tens) StatefulPartitionedCall_1:0",
+        "modifier (units) StatefulPartitionedCall_1:1"
+      ],
+      "signature_order": [
+        "output_0 = main",
+        "output_1 = modifier"
+      ],
+      "note": "Entries above with output_order/output_semantics use the SORTED order. Android/ESP32 deployment code uses RAW index 0=modifier, 1=main. pair=10*main+modifier."
+    },
+    "quantization_contract": {
+      "input": {
+        "dtype": "int8",
+        "shape": [
+          1,
+          32,
+          32,
+          1
+        ],
+        "scale": 0.003921568859368563,
+        "zero_point": -128,
+        "convention": "ink=1, background=0"
+      },
+      "outputs_raw_order": [
+        {
+          "raw_index": 0,
+          "semantics": "modifier (units)",
+          "dtype": "int8",
+          "scale": 0.00390625,
+          "zero_point": -128
+        },
+        {
+          "raw_index": 1,
+          "semantics": "main (tens)",
+          "dtype": "int8",
+          "scale": 0.00390625,
+          "zero_point": -128
+        }
+      ]
+    },
+    "arena_estimate_breakdown_calculated": {
+      "total_bytes": 42048,
+      "model_bytes_included": 20544,
+      "activation_bytes_included": 21504,
+      "activation_terms": "32x32x12=12288 + 16x16x24=6144 + 8x8x48=3072",
+      "note": "Calculated planning estimate only, NOT measured arena. Weights stay in flash on ESP32-S3 and are not part of the tensor arena; activation sum is not peak live memory (planner reuses buffers). Firmware arena is 131072 B; arena_used_bytes unknown until run on a board."
+    },
+    "host_benchmark_v2_rerun": {
+      "provenance": "host CPU only, shared sandbox (other workloads running); raw samples in repo results/host_benchmark_raw.json",
+      "protocol": {
+        "warmup": 50,
+        "runs": 500,
+        "timed_region": "set_tensor + invoke, single glyph"
+      },
+      "float32_threads_4": {
+        "runs": 500,
+        "mean_ms": 0.19633339198662725,
+        "median_ms": 0.04522300014286884,
+        "p95_ms": 0.3060037003706383,
+        "min_ms": 0.03616400044847978,
+        "max_ms": 61.624932999620796,
+        "std_ms": 2.752515223374635,
+        "throughput_per_s_from_mean": 5093.377086196893,
+        "outliers_gt_3x_median": 40,
+        "outlier_share_gt_3x_median": 0.08,
+        "mean_median_ratio": 4.341449956136685
+      },
+      "int8_threads_4": {
+        "runs": 500,
+        "mean_ms": 0.1893460820101609,
+        "median_ms": 0.04978500055585755,
+        "p95_ms": 0.12578985060827028,
+        "min_ms": 0.04210400038573425,
+        "max_ms": 54.74343700007012,
+        "std_ms": 2.4511965296179774,
+        "throughput_per_s_from_mean": 5281.334524504906,
+        "outliers_gt_3x_median": 24,
+        "outlier_share_gt_3x_median": 0.048,
+        "mean_median_ratio": 3.8032756833600763
+      },
+      "float32_threads_1": {
+        "runs": 500,
+        "mean_ms": 0.17615893798028992,
+        "median_ms": 0.04197849966658396,
+        "p95_ms": 0.0737495496196061,
+        "min_ms": 0.03890900006808806,
+        "max_ms": 61.564481999994314,
+        "std_ms": 2.7499288800023494,
+        "throughput_per_s_from_mean": 5676.691807212689,
+        "outliers_gt_3x_median": 3,
+        "outlier_share_gt_3x_median": 0.006,
+        "mean_median_ratio": 4.196408622972233
+      },
+      "int8_threads_1": {
+        "runs": 500,
+        "mean_ms": 0.06220295600905956,
+        "median_ms": 0.05168799998500617,
+        "p95_ms": 0.07012795049377019,
+        "min_ms": 0.05051600055594463,
+        "max_ms": 3.623087000050873,
+        "std_ms": 0.15978233736090247,
+        "throughput_per_s_from_mean": 16076.406398666244,
+        "outliers_gt_3x_median": 2,
+        "outlier_share_gt_3x_median": 0.004,
+        "mean_median_ratio": 1.2034312805119873
+      },
+      "analysis": "Median is the robust figure: int8 median ~0.050ms vs float ~0.045ms at 4 threads (1-thread: 0.052 vs 0.042ms), i.e. int8 slower on this x86 host. Means are dominated by scheduling outliers (max 55-62ms, ~1000x median; mean/median ratio 3.8-4.3 at 4 threads; 5-8% of samples >3x median). V1 run (mean float 0.196/int8 0.316ms, median 0.068/0.113ms) had the same direction. Int8 is slower here because float kernels use mature SIMD FMA paths (XNNPACK/oneDNN) while int8 conv/depthwise on tiny 32x32 tensors pays requantisation/kernel overhead without an int8 acceleration path being used, and 4-thread synchronisation dwarfs the tiny ops (1-thread p95 is far cleaner). The int8 benefit is size (-34.14%, 1.52x smaller) and MCU suitability (esp-nn int8 SIMD on ESP32-S3), which remains UNMEASURED on hardware."
+    }
+  },
+  "deployment_v2": {
+    "date": "2026-12-25",
+    "android": {
+      "apk_built": true,
+      "apk_bytes": 19298771,
+      "apk_sha256": "d876174ce3d620c97345bc842bdc9968d0e7b23df8374ad1c7a3cb9046a82c75",
+      "jdk": "Temurin 17.0.21.1+2",
+      "gradle": "8.7 (wrapper committed)",
+      "agp": "8.5.2",
+      "kotlin": "2.0.20",
+      "compile_target_sdk": 34,
+      "build_tools": "34.0.0",
+      "tflite": "2.16.1",
+      "unit_tests": "7 passed, 0 failed (testDebugUnitTest, GoleLogicTest vs 20 cross-platform vectors)",
+      "run_on_device": false,
+      "run_on_emulator": false,
+      "emulator_note": "no /dev/kvm in sandbox; emulator not attempted",
+      "apk_note": "Repackaged 2026-12-25 to replace stale assets/README.md inside APK (code/model byte-identical, model sha256 e59e537d...); debug re-signed, apksigner verify OK. Candidate independently extracted bundled int8 model and verified all 10 stored glyphs."
+    },
+    "esp32s3": {
+      "firmware_built": true,
+      "esp_idf": "v5.3.2",
+      "esp_tflite_micro": "1.4.4",
+      "esp_nn": "1.6.0",
+      "binary_bytes": 375376,
+      "binary_sha256": "d3f32f1278c5e5135b69a97abbe52309e09f78ebcec61c86b33b0e0f6ef1d419",
+      "app_partition_free_percent": 64,
+      "flashed_or_run": false,
+      "note": "compiled for esp32s3 target; no board available, no latency/arena measurement"
+    },
+    "cross_platform_vectors": "tests/cross_platform_vectors.json (20 glyphs, 20/20 match ground truth in Python reference)",
+    "physical_device_measurement": false
   }
 }

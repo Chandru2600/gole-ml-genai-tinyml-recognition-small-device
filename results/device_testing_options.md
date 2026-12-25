@@ -14,6 +14,25 @@ a built APK (no JDK/Android SDK on this machine). Until the user
 authorises using/creating an account **and** an APK is built, we have no
 on-device measurement and must not claim one.
 
+
+## V2 update (2026-12-25, later the same day)
+
+The APK blocker is gone: the debug APK now builds locally
+(19,298,771 bytes, SHA-256
+`d876174ce3d620c97345bc842bdc9968d0e7b23df8374ad1c7a3cb9046a82c75`,
+host unit tests 7/7 pass), and the ESP32-S3 firmware compiles
+(375,376-byte binary). What has NOT changed: every free cloud route
+still needs an account we are not authorised to create/use, no
+physical phone/board is available, and the sandbox has no `/dev/kvm`
+so no emulator run was attempted (an emulator result would not count
+as a device measurement in any case). The research conclusions below
+stand; the recommended path is now simply: install the built APK on
+any physical Android phone (or, with the user's own Google account,
+Firebase Test Lab Spark physical runs / Device Streaming), run the
+stored-image benchmark, and commit the exported JSON with the exact
+device model and Android version. Still no on-device measurement
+exists and none is claimed.
+
 ## Options checked
 
 ### 1. Firebase Test Lab (Google) — genuinely free tier, account required
