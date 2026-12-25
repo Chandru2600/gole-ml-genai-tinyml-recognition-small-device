@@ -20,18 +20,19 @@ Produced by `scripts/train_q2.py` (see below):
 - `models/gole_tiny_int8.tflite` — full-integer int8 conversion
   (representative-dataset calibrated; see `docs/architecture.md`).
 
-`scripts/train_q2.py` also loads `models/gole_two_head.keras` (the
-wider main model from the Q1 training script) for comparison; train it
-first or expect that comparison step to fail. The Android asset copy
+`scripts/train_q2.py` optionally loads `models/gole_two_head.keras`
+(the wider main model) for comparison. That file is **not** bundled
+here; produce it with `notebooks/train_on_colab.ipynb` (which saves
+`models/gole_two_head.keras`) and copy it in, or config C is recorded
+as skipped and the rest of the script still runs. The Android asset copy
 (`android/app/src/main/assets/gole_int8.tflite`) and the embedded
 header (`embedded/main/model_data.h`) are byte-identical to
 `gole_tiny_int8.tflite` (test-verified). Both the APK and the
 ESP32-S3 firmware were built in V2; neither has run on hardware —
 see `docs/architecture.md`.
 
-Note: `models/*.keras` is listed in `.gitignore` (the `.tflite` files
-are not), so committing a `.keras` file requires a deliberate
-`git add -f` or an ignore-rule change.
+Note: model files are not git-ignored in this repository, so
+`gole_tiny.keras` and both `.tflite` files are committed directly.
 
 ## How to train them yourself
 
