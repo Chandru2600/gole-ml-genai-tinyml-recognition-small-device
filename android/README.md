@@ -5,21 +5,35 @@ Offline Android app that runs the two-head Gole pair recogniser
 on stored test images, can classify a camera capture, and exports the
 measurements as JSON + CSV.
 
-## Honest status (2026-12-25)
+## Honest status (V2, 2026-12-25)
 
-- **Code complete, never built.** This project was authored on a machine
-  with no JDK, no Android SDK and no Gradle, so no APK has been produced.
-- **Never run on any device** (physical or emulator). There are no
-  on-device latency, memory or accuracy numbers from this app anywhere in
-  this repository, and none should be quoted until someone builds it and
-  runs it on real hardware and commits the exported JSON.
-- The model asset and test images are **not included** (see
-  `app/src/main/assets/README.md`). Add the real trained
-  `gole_int8.tflite` and stored crops before building.
-- Dependency versions (AGP 8.5.2, Kotlin 2.0.20, TFLite 2.16.1,
-  compile/target SDK 34) were pinned without a build to verify them;
-  adjust to the installed Android Studio/Gradle if resolution fails and
-  record any change.
+- **Debug APK built.** Temurin JDK 17.0.21.1+2, Gradle 8.7 (wrapper now
+  committed), AGP 8.5.2, Kotlin 2.0.20, compile/target SDK 34,
+  build-tools 34.0.0, platform-tools 37.0.4, TFLite 2.16.1.
+  `app/build/outputs/apk/debug/app-debug.apk`: 19,298,771 bytes,
+  SHA-256 `d876174ce3d620c97345bc842bdc9968d0e7b23df8374ad1c7a3cb9046a82c75`
+  (debug-signed; most of the size is the TFLite JNI library for 4 ABIs,
+  not the 20,544-byte model). APK contents verified: model asset stored
+  uncompressed, 10 stored test glyphs, CAMERA permission only (plus the
+  AndroidX dynamic-receiver permission), no INTERNET.
+- **Host unit tests pass:** `./gradlew testDebugUnitTest` — 7 tests,
+  0 failures (`GoleLogicTest`, incl. decoding all 20 cross-platform
+  vectors in `../tests/cross_platform_vectors.json`).
+- **APK repackaged 2026-12-25** to replace a stale `assets/README.md`
+  inside the APK (it incorrectly said model/test images were missing);
+  code and model are byte-identical to the Gradle build, debug re-signed,
+  `apksigner verify` passes. I independently extracted the bundled int8
+  model and verified it on all 10 stored glyph images.
+- **Never run on a physical device or emulator.** There are still no
+  on-device latency, memory or accuracy numbers from this app anywhere
+  in this repository. The build sandbox has no `/dev/kvm`, so no
+  emulator run was attempted; an emulator run would in any case be a
+  smoke test only, never an on-device measurement.
+- Model asset and test images **are included**: `gole_int8.tflite`
+  (identical bytes to `../models/gole_tiny_int8.tflite`, SHA-256
+  verified) and 10 real font-rendered glyphs in `test_images/`
+  (regenerated in V2 — the V1 PNGs were blank solid-grey due to an
+  asset-generation bug; see `../scripts/make_test_assets.py`).
 
 ## What the app does
 
@@ -28,11 +42,16 @@ measurements as JSON + CSV.
 - Reads input/output tensor shapes and dtypes **at runtime**; preprocessing
   follows the input dtype (FLOAT32 / INT8 / UINT8, honouring quantisation
   scale/zero-point). A float model under the same filename works unchanged.
-- Preprocessing: resize to the input size (expected 32x32), Rec. 601
-  grayscale luminance / 255, no inversion. **This must match training
-  preprocessing** — see the constants at the top of `MainActivity.kt`.
-  If training inverted or used [-1, 1], change them before trusting any
-  prediction.
+- Preprocessing matches training (`../src/common.py:normalise_glyph`):
+  Rec. 601 luminance, ink-bounding-box crop (ink = luminance < 160,
+  pad = max(2, 12% of max side)), square pad, resize to 32x32
+  (bilinear; Python reference uses PIL LANCZOS, so not pixel-identical),
+  inverted so ink=1, background=0, then quantised with the input
+  tensor's scale/zero-point (int8 model: scale 0.003921568859368563,
+  zero-point -128). Pure logic is in `GoleLogic.kt`, host-unit-tested
+  against `../tests/cross_platform_vectors.json`. Camera captures
+  assume a single glyph roughly filling the frame — there is no scene
+  segmentation, so a busy background corrupts the ink bbox.
 - Stored-image benchmark: every image in `assets/test_images/`, 10 warmup
   runs then 50 timed runs per image. Only
   `Interpreter.runForMultipleInputsOutputs` is timed; preprocessing is
@@ -60,14 +79,16 @@ a physical Android phone with USB debugging for real measurements. An
 emulator run is a smoke test only — its timings are **not** on-device
 measurements and must not be reported as such.
 
-1. Copy the trained model to `app/src/main/assets/gole_int8.tflite` and
-   test crops to `app/src/main/assets/test_images/` (see that folder's
-   README for naming/licence notes).
-2. Open the `android/` folder in Android Studio and let it sync, or from
-   the command line with a Gradle wrapper present:
-   `./gradlew assembleDebug`
-   (No wrapper jar is committed; generate one with
-   `gradle wrapper --gradle-version 8.7` or let Android Studio create it.)
+1. The model and test glyphs are already in `app/src/main/assets/`
+   (regenerate glyphs with `python ../scripts/make_test_assets.py`
+   after `npm install @gole-number-system/gole-core` at the repo root).
+2. Open the `android/` folder in Android Studio and let it sync, or
+   from the command line (JDK 17 + SDK 34):
+   `./gradlew assembleDebug testDebugUnitTest`
+   (Gradle 8.7 wrapper is committed. In restricted-network sandboxes
+   where a forked Gradle daemon cannot reach the network, add
+   `--no-daemon` and set `GRADLE_OPTS=-Xmx1024m`; see
+   `gradle.properties`.)
 3. Install on the phone: `./gradlew installDebug`, or
    `adb install app/build/outputs/apk/debug/app-debug.apk`.
 4. Launch "Gole Benchmark", confirm the status line shows the expected
@@ -85,6 +106,8 @@ android/
   app/build.gradle            (TFLite 2.16.1, noCompress tflite)
   app/src/main/AndroidManifest.xml   (CAMERA permission, no INTERNET)
   app/src/main/java/com/esetu/gole/benchmark/MainActivity.kt
-  app/src/main/assets/        (add gole_int8.tflite + test_images/)
+  app/src/main/java/com/esetu/gole/benchmark/GoleLogic.kt (pure logic)
+  app/src/test/.../GoleLogicTest.kt (host unit tests vs vectors)
+  app/src/main/assets/        gole_int8.tflite + test_images/ (10)
   app/src/main/res/           (layout, strings, theme, file_paths)
 ```

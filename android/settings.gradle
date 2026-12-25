@@ -2,7 +2,21 @@ pluginManagement {
     repositories {
         google()
         mavenCentral()
-        gradlePluginPortal()
+        // gradlePluginPortal() omitted: plugins resolve from google()/mavenCentral() below
+    }
+    // Resolve the two plugins from Google Maven / Maven Central modules
+    // directly. This avoids depending on plugins.gradle.org being
+    // reachable from restricted build networks (observed 2026-12-25:
+    // connection reset through the sandbox egress proxy, while
+    // dl.google.com and repo.maven.apache.org worked).
+    resolutionStrategy {
+        eachPlugin {
+            if (requested.id.id == 'com.android.application') {
+                useModule("com.android.tools.build:gradle:${requested.version}")
+            } else if (requested.id.id == 'org.jetbrains.kotlin.android') {
+                useModule("org.jetbrains.kotlin:kotlin-gradle-plugin:${requested.version}")
+            }
+        }
     }
 }
 dependencyResolutionManagement {
