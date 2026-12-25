@@ -1,17 +1,30 @@
 """Q2 TinyML: compare compact configs, convert chosen to float32 and
 full-int8 TFLite, evaluate both on same held-out sets, host benchmark.
-Host measurements are labelled host-measured; no device claims."""
-import json, os, sys, time
+Host measurements are labelled host-measured; no device claims.
+
+Usage (from anywhere; paths resolve relative to the repository root):
+    python scripts/train_q2.py [--data-dir DIR] [--main-model PATH]
+
+Needs <data-dir>/font_glyphs.npz + kaggle_glyphs.npz from
+scripts/gen_glyphs.py (--data-dir defaults to $GOLE_DATA_DIR, else
+<repo>/data) and TensorFlow. The wider comparison model
+models/gole_two_head.keras is optional: if absent (it is produced by
+notebooks/train_on_colab.ipynb), config C is recorded as skipped
+instead of failing after configs A/B have trained. Missing data exits
+with setup instructions, not a traceback. NOTE: rerunning overwrites
+models/ and results/q2_metrics.json with your run's numbers.
+"""
+import argparse, json, os, platform, sys, time
+from pathlib import Path
 import numpy as np
 
-_HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, _HERE)  # sibling scripts in scripts/
-sys.path.insert(0, os.path.normpath(os.path.join(_HERE, "..", "src")))
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+sys.path.insert(0, str(ROOT / "src"))
 os.environ.setdefault("TF_CPP_MIN_LOG_LEVEL", "2")
 from common import set_seeds
 from model import build_two_head, build_100way
-# --- helpers copied from train_main.py so this script is self-contained
-# in this repository (identical implementations) ---
+# --- helpers kept in this script so it is self-contained in this repo ---
 def targets(y):
     return {"main": y // 10, "modifier": y % 10}
 
@@ -38,7 +51,6 @@ def augment_copies(X, y, copies=24, seed=7):
     return np.concatenate(Xs), np.concatenate(ys)
 
 
-ROOT = os.path.normpath(os.path.join(_HERE, ".."))  # repo root
 
 # Expected repo layout (all paths below are repo-relative):
 #   data/kaggle/{metadata.csv,labels.csv,images/...}  Kaggle dataset
@@ -64,7 +76,7 @@ def train(model, Xtr, ytr, Xv, yv, epochs=14, two_head=True):
 
 def tflite_eval(path, X, y):
     import tensorflow as tf
-    interp = tf.lite.Interpreter(model_path=path, num_threads=4)
+    interp = tf.lite.Interpreter(model_path=str(path), num_threads=4)
     interp.allocate_tensors()
     inp = interp.get_input_details()[0]
     outs = interp.get_output_details()
@@ -98,7 +110,7 @@ def tflite_eval(path, X, y):
 
 def benchmark(path, X, runs=500, warmup=50, threads=4):
     import tensorflow as tf
-    interp = tf.lite.Interpreter(model_path=path, num_threads=threads)
+    interp = tf.lite.Interpreter(model_path=str(path), num_threads=threads)
     interp.allocate_tensors()
     inp = interp.get_input_details()[0]
     def one(i):
@@ -122,13 +134,43 @@ def benchmark(path, X, runs=500, warmup=50, threads=4):
             "provenance": "measured on host CPU (not a small device)"}
 
 
-def main():
-    os.makedirs(os.path.join(ROOT, "models"), exist_ok=True)
-    os.makedirs(os.path.join(ROOT, "results"), exist_ok=True)
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--data-dir", default=None,
+                        help="data directory (default: $GOLE_DATA_DIR or <repo>/data)")
+    parser.add_argument("--main-model", default=None,
+                        help="optional wider comparison model "
+                             "(default: <repo>/models/gole_two_head.keras)")
+    args = parser.parse_args(argv)
+    raw = args.data_dir or os.environ.get("GOLE_DATA_DIR") or "data"
+    data_dir = Path(raw).expanduser()
+    if not data_dir.is_absolute():
+        data_dir = ROOT / data_dir
+    main_model = (Path(args.main_model).expanduser() if args.main_model
+                  else ROOT / "models" / "gole_two_head.keras")
+    if not main_model.is_absolute():
+        main_model = ROOT / main_model
+    missing = [data_dir / n for n in ("font_glyphs.npz", "kaggle_glyphs.npz")
+               if not (data_dir / n).is_file()]
+    if missing:
+        print("error: glyph datasets missing:", file=sys.stderr)
+        for path in missing:
+            print("-", path, file=sys.stderr)
+        print("Fix: download the dataset and font (see README Setup), then "
+              "run `python scripts/gen_glyphs.py` first.", file=sys.stderr)
+        return 1
+    try:
+        import tensorflow as tf
+    except ImportError:
+        print("error: TensorFlow not installed. Fix: "
+              "`pip install -r requirements.txt` in your venv.",
+              file=sys.stderr)
+        return 1
+    (ROOT / "models").mkdir(parents=True, exist_ok=True)
+    (ROOT / "results").mkdir(parents=True, exist_ok=True)
     set_seeds()
-    import tensorflow as tf
-    font = np.load(os.path.join(ROOT, "data/font_glyphs.npz"))
-    kag = np.load(os.path.join(ROOT, "data/kaggle_glyphs.npz"))
+    font = np.load(data_dir / "font_glyphs.npz")
+    kag = np.load(data_dir / "kaggle_glyphs.npz")
     X, y, s = font["X"], font["y"], font["split"]
     Xtr, ytr, Xv, yv, Xte, yte = (X[s == 0], y[s == 0], X[s == 1],
                                   y[s == 1], X[s == 2], y[s == 2])
@@ -146,7 +188,7 @@ def main():
         "font_test": pair_acc(tiny, Xte, yte),
         "kaggle_test": pair_acc(tiny, kag["X"][ks == "test"],
                                 kag["y"][ks == "test"])}
-    tiny.save(os.path.join(ROOT, "models/gole_tiny.keras"))
+    tiny.save(ROOT / "models" / "gole_tiny.keras")
     # Config B: 100-way head width 1.0 (comparison)
     m100 = build_100way(width=1.0)
     train(m100, Xall, yall, Xv, yv, epochs=10, two_head=False)
@@ -157,14 +199,20 @@ def main():
         "params": int(m100.count_params()),
         "font_test_pair_acc": float((p == yte).mean()),
         "kaggle_test_pair_acc": float((pk == kag["y"][ks == "test"]).mean())}
-    # Config C: main two-head width 1.0 (already trained)
-    main_m = tf.keras.models.load_model(
-        os.path.join(ROOT, "models/gole_two_head.keras"))
-    results["configs"]["two_head_w1.0_main"] = {
-        "params": int(main_m.count_params()),
-        "font_test": pair_acc(main_m, Xte, yte),
-        "kaggle_test": pair_acc(main_m, kag["X"][ks == "test"],
-                                kag["y"][ks == "test"])}
+    # Config C: main two-head width 1.0 (already trained; optional)
+    if main_model.is_file():
+        main_m = tf.keras.models.load_model(main_model)
+        results["configs"]["two_head_w1.0_main"] = {
+            "params": int(main_m.count_params()),
+            "font_test": pair_acc(main_m, Xte, yte),
+            "kaggle_test": pair_acc(main_m, kag["X"][ks == "test"],
+                                    kag["y"][ks == "test"])}
+    else:
+        print(f"note: {main_model} not found; config C skipped "
+              "(train it via notebooks/train_on_colab.ipynb)")
+        results["configs"]["two_head_w1.0_main"] = {
+            "skipped": "models/gole_two_head.keras not present; "
+                       "see notebooks/train_on_colab.ipynb"}
     # Convert tiny model: float32 + full int8
     rep = Xtr[:1000]
     def rep_gen():
@@ -172,8 +220,8 @@ def main():
             yield [rep[i:i + 1].astype(np.float32)]
     conv = tf.lite.TFLiteConverter.from_keras_model(tiny)
     float_bytes = conv.convert()
-    fpath = os.path.join(ROOT, "models/gole_tiny_float32.tflite")
-    open(fpath, "wb").write(float_bytes)
+    fpath = ROOT / "models" / "gole_tiny_float32.tflite"
+    fpath.write_bytes(float_bytes)
     conv = tf.lite.TFLiteConverter.from_keras_model(tiny)
     conv.optimizations = [tf.lite.Optimize.DEFAULT]
     conv.representative_dataset = rep_gen
@@ -181,8 +229,8 @@ def main():
     conv.inference_input_type = tf.int8
     conv.inference_output_type = tf.int8
     int8_bytes = conv.convert()
-    ipath = os.path.join(ROOT, "models/gole_tiny_int8.tflite")
-    open(ipath, "wb").write(int8_bytes)
+    ipath = ROOT / "models" / "gole_tiny_int8.tflite"
+    ipath.write_bytes(int8_bytes)
     # Same held-out sets for float vs int8
     rng = np.random.default_rng(3)
     idx = rng.choice(len(Xte), 2000, replace=False)
@@ -197,16 +245,18 @@ def main():
             ipath, kag["X"][ks == "test"], kag["y"][ks == "test"]),
         "host_benchmark_float32": benchmark(fpath, Xte),
         "host_benchmark_int8": benchmark(ipath, Xte),
-        "host": {"cpu": "AMD EPYC 9D25 (4 vCPU allocated)",
-                 "os": "Linux x86_64", "tensorflow": tf.__version__,
+        "host": {"cpu": platform.processor() or platform.machine(),
+                 "os": platform.platform(), "tensorflow": tf.__version__,
                  "note": "host-measured only; physical device BLOCKED"}}
     # Calculated tensor-arena estimate: largest activations + weights
     results["tflite"]["arena_estimate_bytes_calculated"] = int(
         len(int8_bytes) + 32 * 32 * 12 + 16 * 16 * 24 + 8 * 8 * 48)
     print(json.dumps(results, indent=2))
-    json.dump(results, open(os.path.join(
-        ROOT, "results/q2_metrics.json"), "w"), indent=2)
+    with open(ROOT / "results" / "q2_metrics.json", "w",
+              encoding="utf-8") as fh:
+        json.dump(results, fh, indent=2)
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

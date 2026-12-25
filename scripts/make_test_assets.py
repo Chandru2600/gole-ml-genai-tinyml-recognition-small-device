@@ -14,14 +14,16 @@ written, with attribution (Gole Number System Community Licence v1.0).
 
 Gole Number System(TM) by eSetu Solutions Pvt. Ltd. - https://www.esetu.in
 """
+import argparse
 import os
 import sys
+from pathlib import Path
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
-ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-sys.path.insert(0, os.path.join(ROOT, "src"))
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "src"))
 from common import normalise_glyph  # noqa: E402
 
 STORED_PAIRS = [0, 7, 13, 25, 36, 42, 58, 70, 81, 99]
@@ -29,22 +31,20 @@ EXTRA_PAIRS = [1, 19, 23, 34, 45, 56, 67, 78, 89, 90]
 EMBEDDED_PAIR = 42
 
 
-def find_font():
+def find_font(explicit=None):
+    rel = Path("fonts") / "PUA" / "GoleStandard_PUA.ttf"
     candidates = [
-        os.environ.get("GOLE_PUA_TTF", ""),
-        os.path.join(ROOT, "node_modules", "@esetu-solutions",
-                     "gole-number-system-fonts", "fonts", "PUA",
-                     "GoleStandard_PUA.ttf"),
-        os.path.join(ROOT, "..", "..", "shared", "node", "node_modules",
-                     "@esetu-solutions", "gole-number-system-fonts",
-                     "fonts", "PUA", "GoleStandard_PUA.ttf"),
+        Path(explicit).expanduser() if explicit else None,
+        Path(os.environ["GOLE_PUA_TTF"]).expanduser()
+        if os.environ.get("GOLE_PUA_TTF") else None,
+        ROOT / "node_modules" / "@esetu-solutions"
+        / "gole-number-system-fonts" / rel,
+        ROOT / "gole-number-system-fonts" / rel,
     ]
     for c in candidates:
-        if c and os.path.isfile(c):
-            return os.path.normpath(c)
-    raise SystemExit("GoleStandard PUA font not found; run "
-                     "`npm install @gole-number-system/gole-core` or set "
-                     "GOLE_PUA_TTF. Font is not bundled in this repo.")
+        if c is not None and c.is_file():
+            return str(c)
+    return None
 
 
 def render_pair(pair, font_path, size=160):
@@ -64,20 +64,30 @@ def render_pair(pair, font_path, size=160):
     return img
 
 
-def main():
-    font_path = find_font()
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--font", default=None,
+                        help="path to GoleStandard_PUA.ttf "
+                             "(default: $GOLE_PUA_TTF or repo lookup)")
+    args = parser.parse_args(argv)
+    font_path = find_font(args.font)
+    if font_path is None:
+        print("error: GoleStandard PUA font not found. Fix: run "
+              "`npm install @gole-number-system/gole-core` at the repo "
+              "root, or `python scripts/download_fonts.py`, or set "
+              "GOLE_PUA_TTF / pass --font. The font is not bundled in "
+              "this repo.", file=sys.stderr)
+        return 1
     print("font:", font_path)
-    stored_dir = os.path.join(
-        ROOT, "android", "app", "src", "main", "assets", "test_images")
-    extra_dir = os.path.join(ROOT, "tests", "cross_platform", "extra_images")
-    os.makedirs(stored_dir, exist_ok=True)
-    os.makedirs(extra_dir, exist_ok=True)
+    stored_dir = (ROOT / "android" / "app" / "src" / "main" / "assets"
+                  / "test_images")
+    extra_dir = ROOT / "tests" / "cross_platform" / "extra_images"
+    stored_dir.mkdir(parents=True, exist_ok=True)
+    extra_dir.mkdir(parents=True, exist_ok=True)
     for pair in STORED_PAIRS:
-        render_pair(pair, font_path).save(
-            os.path.join(stored_dir, f"pair_{pair:02d}.png"))
+        render_pair(pair, font_path).save(stored_dir / f"pair_{pair:02d}.png")
     for pair in EXTRA_PAIRS:
-        render_pair(pair, font_path).save(
-            os.path.join(extra_dir, f"pair_{pair:02d}.png"))
+        render_pair(pair, font_path).save(extra_dir / f"pair_{pair:02d}.png")
     print(f"stored {len(STORED_PAIRS)} -> {stored_dir}")
     print(f"extra  {len(EXTRA_PAIRS)} -> {extra_dir}")
 
@@ -105,11 +115,14 @@ def main():
         "static const int kTestImageWidth = 32;\n"
         "static const int kTestImageHeight = 32;\n"
         "static const int kTestImageExpectedPair = 42;\n")
-    out = os.path.join(ROOT, "embedded", "main", "test_image.h")
-    open(out, "w").write(hdr)
+    out = ROOT / "embedded" / "main" / "test_image.h"
+    out.write_text(hdr, encoding="utf-8")
     print("embedded test image ->", out,
           f"(min={vals.min()} max={vals.max()} mean={vals.mean():.1f})")
 
 
+    return 0
+
+
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

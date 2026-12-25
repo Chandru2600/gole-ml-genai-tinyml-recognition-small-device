@@ -5,16 +5,26 @@
 2) kaggle_glyphs.npz - glyphs segmented from Kaggle as_captured sequence
    crops (verified recipe), keeping official page splits.
 Outputs float32 X in [0,1] ink=1, 32x32; y = pair 0..99.
+
+Usage (from anywhere; paths resolve relative to the repository root):
+    python scripts/gen_glyphs.py [--data-dir DIR] [--font TTF]
+
+--data-dir defaults to $GOLE_DATA_DIR, else <repo>/data; the Kaggle
+dataset must already be at <data-dir>/kaggle/ (scripts/download_dataset.py)
+and the official PUA font at $GOLE_PUA_TTF / --font, in <repo>/node_modules
+(npm install @gole-number-system/gole-core), or in a fonts checkout from
+scripts/download_fonts.py. Missing inputs exit with setup instructions,
+not a traceback.
 """
-import csv, os, random, sys
+import argparse, csv, os, random, sys
+from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
-_HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, _HERE)  # sibling scripts in scripts/
-sys.path.insert(0, os.path.normpath(os.path.join(_HERE, "..", "src")))
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))  # sibling scripts
+sys.path.insert(0, str(ROOT / "src"))
 from common import normalise_glyph, set_seeds, SEED
-# labels.py is not part of this repo; resolve the font locally.
 def _resolve_pua_ttf():
     """Locate the official GoleStandard PUA font (unmodified).
 
@@ -27,30 +37,21 @@ def _resolve_pua_ttf():
     env = os.environ.get("GOLE_PUA_TTF")
     if env:
         return env
-    here = os.path.dirname(os.path.abspath(__file__))
-    rels = [
-        os.path.join("node_modules", "@esetu-solutions",
-                     "gole-number-system-fonts", "fonts", "PUA",
-                     "GoleStandard_PUA.ttf"),
-        os.path.join("gole-number-system-fonts", "fonts", "PUA",
-                     "GoleStandard_PUA.ttf"),
-        os.path.join("node", "node_modules", "@esetu-solutions",
-                     "gole-number-system-fonts", "fonts", "PUA",
-                     "GoleStandard_PUA.ttf"),
+    rel = Path("fonts") / "PUA" / "GoleStandard_PUA.ttf"
+    candidates = [
+        ROOT / "node_modules" / "@esetu-solutions"
+        / "gole-number-system-fonts" / rel,
+        ROOT / "gole-number-system-fonts" / rel,
+        ROOT / "node" / "node_modules" / "@esetu-solutions"
+        / "gole-number-system-fonts" / rel,
     ]
-    candidates = [os.path.join(base, rel)
-                  for base in (os.path.normpath(os.path.join(here, "..")),
-                               here, os.getcwd())
-                  for rel in rels]
     for cand in candidates:
-        if os.path.isfile(cand):
-            return cand
-    return candidates[0]  # default; error at use site names this path
+        if cand.is_file():
+            return str(cand)
+    return str(candidates[0])  # default; preflight names this path
 
 
 GOLE_PUA_TTF = _resolve_pua_ttf()
-
-ROOT = os.path.normpath(os.path.join(_HERE, ".."))  # repo root
 
 # Expected repo layout (all paths below are repo-relative):
 #   data/kaggle/{metadata.csv,labels.csv,images/...}  Kaggle dataset
@@ -60,7 +61,13 @@ ROOT = os.path.normpath(os.path.join(_HERE, ".."))  # repo root
 #   results/  metrics JSON + plots written by the training/eval scripts
 #   node_modules/  from `npm install @gole-number-system/gole-core`
 #       (bundles the official GoleStandard fonts; or set $GOLE_PUA_TTF)
-DATA = os.path.join(ROOT, "data")
+def _resolve_data_dir(value=None):
+    raw = value or os.environ.get("GOLE_DATA_DIR") or "data"
+    path = Path(raw).expanduser()
+    return path if path.is_absolute() else ROOT / path
+
+
+DATA = _resolve_data_dir()
 
 
 def render_pair(pair, size=160):
@@ -121,17 +128,19 @@ def font_dataset(per_pair=420):
 
 def kaggle_glyphs():
     """Segment glyphs from as_captured gole crops; official splits kept."""
-    meta = list(csv.DictReader(open(os.path.join(DATA, "kaggle",
-                                                 "metadata.csv"))))
-    labels = {r["row_id"]: r for r in csv.DictReader(
-        open(os.path.join(DATA, "kaggle", "labels.csv")))}
+    with open(DATA / "kaggle" / "metadata.csv", newline="",
+              encoding="utf-8") as fh:
+        meta = list(csv.DictReader(fh))
+    with open(DATA / "kaggle" / "labels.csv", newline="",
+              encoding="utf-8") as fh:
+        labels = {r["row_id"]: r for r in csv.DictReader(fh)}
     X, y, split, rows = [], [], [], []
     dropped = 0
     for r in meta:
         if r["script"] != "gole" or r["condition"] != "as_captured":
             continue
-        a = np.asarray(Image.open(os.path.join(
-            DATA, "kaggle", r["file"])).convert("L"))
+        a = np.asarray(Image.open(
+            DATA / "kaggle" / r["file"]).convert("L"))
         th = np.median(a) - 60
         ink = a < th
         col = ink.any(axis=0)
@@ -159,15 +168,49 @@ def kaggle_glyphs():
             np.array(split), np.array(rows))
 
 
-if __name__ == "__main__":
-    os.makedirs(DATA, exist_ok=True)
+def main(argv=None):
+    global DATA, GOLE_PUA_TTF
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--data-dir", default=None,
+                        help="data directory (default: $GOLE_DATA_DIR or <repo>/data)")
+    parser.add_argument("--font", default=None,
+                        help="path to GoleStandard_PUA.ttf (default: $GOLE_PUA_TTF or repo lookup)")
+    args = parser.parse_args(argv)
+    DATA = _resolve_data_dir(args.data_dir)
+    if args.font:
+        GOLE_PUA_TTF = args.font
+    missing = []
+    if not Path(GOLE_PUA_TTF).is_file():
+        missing.append(
+            f"official GoleStandard PUA font not found at {GOLE_PUA_TTF}\n"
+            "  Fix: run `npm install @gole-number-system/gole-core` at the "
+            "repo root, or `python scripts/download_fonts.py`, or set "
+            "GOLE_PUA_TTF / pass --font. The font is not bundled here.")
+    for name in ("metadata.csv", "labels.csv"):
+        if not (DATA / "kaggle" / name).is_file():
+            missing.append(
+                f"Kaggle dataset file missing: {DATA / 'kaggle' / name}\n"
+                "  Fix: run `python scripts/download_dataset.py` (needs "
+                "your own Kaggle account/token) or unzip the dataset "
+                f"manually into {DATA / 'kaggle'}.")
+            break
+    if missing:
+        print("error: cannot build glyph datasets yet:", file=sys.stderr)
+        for item in missing:
+            print("-", item, file=sys.stderr)
+        return 1
+    DATA.mkdir(parents=True, exist_ok=True)
     set_seeds()
     X, y, s = font_dataset()
-    np.savez_compressed(os.path.join(DATA, "font_glyphs.npz"),
-                        X=X, y=y, split=s)
+    np.savez_compressed(DATA / "font_glyphs.npz", X=X, y=y, split=s)
     print("font", X.shape, {k: int((s == k).sum()) for k in (0, 1, 2)})
     X, y, s, rows = kaggle_glyphs()
-    np.savez_compressed(os.path.join(DATA, "kaggle_glyphs.npz"),
+    np.savez_compressed(DATA / "kaggle_glyphs.npz",
                         X=X, y=y, split=s, row_id=rows)
     print("kaggle", X.shape, {k: int((s == k).sum())
                               for k in ("train", "validation", "test")})
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

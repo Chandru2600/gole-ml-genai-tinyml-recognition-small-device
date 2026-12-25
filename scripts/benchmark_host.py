@@ -12,14 +12,17 @@ Host CPU only. Never quote these as small-device latency.
 
 Gole Number System(TM) by eSetu Solutions Pvt. Ltd. - https://www.esetu.in
 """
+import argparse
 import json
 import os
 import platform
+import sys
 import time
+from pathlib import Path
 
 import numpy as np
 
-ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+ROOT = Path(__file__).resolve().parent.parent
 
 
 def stats(times_ms):
@@ -42,7 +45,7 @@ def stats(times_ms):
 
 def benchmark(path, X, runs=500, warmup=50, threads=4):
     import tensorflow as tf
-    interp = tf.lite.Interpreter(model_path=path, num_threads=threads)
+    interp = tf.lite.Interpreter(model_path=str(path), num_threads=threads)
     interp.allocate_tensors()
     inp = interp.get_input_details()[0]
 
@@ -64,7 +67,31 @@ def benchmark(path, X, runs=500, warmup=50, threads=4):
     return times
 
 
-def main():
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--runs", type=int, default=500)
+    parser.add_argument("--warmup", type=int, default=50)
+    parser.add_argument("--out", default=None,
+                        help="output JSON (default: results/host_benchmark_raw.json)")
+    args = parser.parse_args(argv)
+    models = {name: ROOT / "models" / fn for name, fn in
+              [("float32", "gole_tiny_float32.tflite"),
+               ("int8", "gole_tiny_int8.tflite")]}
+    missing = [str(p) for p in models.values() if not p.is_file()]
+    if missing:
+        print("error: model files missing:", file=sys.stderr)
+        for path in missing:
+            print("-", path, file=sys.stderr)
+        print("Fix: restore models/ from version control or retrain with "
+              "scripts/train_q2.py (see models/README.md).", file=sys.stderr)
+        return 1
+    try:
+        import tensorflow  # noqa: F401
+    except ImportError:
+        print("error: TensorFlow not installed. Fix: "
+              "`pip install -r requirements.txt` in your venv.",
+              file=sys.stderr)
+        return 1
     # Deterministic inputs: normalised stored/extra glyphs would need the
     # font; use fixed-seed pseudo-glyphs (benchmark input content does not
     # change dense CNN latency). V1 used font test glyphs; same shapes.
@@ -74,7 +101,7 @@ def main():
         "provenance": "measured on host CPU (not a small device, not an emulator)",
         "host": {"platform": platform.platform(),
                  "processor": platform.processor() or "unknown"},
-        "protocol": {"warmup": 50, "runs": 500,
+        "protocol": {"warmup": args.warmup, "runs": args.runs,
                      "timed_region": "set_tensor + invoke, single glyph"},
         "models": {},
     }
@@ -83,12 +110,11 @@ def main():
         out["host"]["tensorflow"] = tf.__version__
     except Exception:
         pass
-    for name, fn in [("float32", "gole_tiny_float32.tflite"),
-                     ("int8", "gole_tiny_int8.tflite")]:
-        path = os.path.join(ROOT, "models", fn)
-        out["models"][name] = {"bytes": os.path.getsize(path)}
+    for name, path in models.items():
+        out["models"][name] = {"bytes": path.stat().st_size}
         for threads in (4, 1):
-            times = benchmark(path, X, threads=threads)
+            times = benchmark(path, X, runs=args.runs,
+                              warmup=args.warmup, threads=threads)
             key = f"threads_{threads}"
             out["models"][name][key] = {"stats": stats(times),
                                         "samples_ms": times}
@@ -99,11 +125,16 @@ def main():
                    "ratio_float_over_int8": f / i,
                    "reduction_percent": 100.0 * (f - i) / f}
     print("size", out["size"])
-    dest = os.path.join(ROOT, "results", "host_benchmark_raw.json")
-    with open(dest, "w") as fh:
+    dest = Path(args.out).expanduser() if args.out else (
+        ROOT / "results" / "host_benchmark_raw.json")
+    if not dest.is_absolute():
+        dest = ROOT / dest
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    with open(dest, "w", encoding="utf-8") as fh:
         json.dump(out, fh, indent=2)
     print("wrote", dest)
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

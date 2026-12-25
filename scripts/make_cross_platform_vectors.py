@@ -19,25 +19,27 @@ Requires TensorFlow. Run from the repository root:
 
 Gole Number System(TM) by eSetu Solutions Pvt. Ltd. - https://www.esetu.in
 """
+import argparse
 import hashlib
 import json
 import os
 import re
 import sys
+from pathlib import Path
 
 import numpy as np
 from PIL import Image
 
-ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-sys.path.insert(0, os.path.join(ROOT, "src"))
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "src"))
 from common import normalise_glyph  # noqa: E402
 
-MODEL = os.path.join(ROOT, "models", "gole_tiny_int8.tflite")
-OUT = os.path.join(ROOT, "tests", "cross_platform_vectors.json")
+MODEL = ROOT / "models" / "gole_tiny_int8.tflite"
+OUT = ROOT / "tests" / "cross_platform_vectors.json"
 IMAGE_DIRS = [
-    ("android_stored", os.path.join(
-        ROOT, "android", "app", "src", "main", "assets", "test_images")),
-    ("extra", os.path.join(ROOT, "tests", "cross_platform", "extra_images")),
+    ("android_stored", ROOT / "android" / "app" / "src" / "main"
+     / "assets" / "test_images"),
+    ("extra", ROOT / "tests" / "cross_platform" / "extra_images"),
 ]
 
 
@@ -45,11 +47,38 @@ def sha256(b):
     return hashlib.sha256(b).hexdigest()
 
 
-def main():
-    import tensorflow as tf
-
-    model_bytes = open(MODEL, "rb").read()
-    interp = tf.lite.Interpreter(model_path=MODEL, num_threads=1)
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--model", default=None,
+                        help="int8 .tflite (default: models/gole_tiny_int8.tflite)")
+    parser.add_argument("--out", default=None,
+                        help="output JSON (default: tests/cross_platform_vectors.json)")
+    args = parser.parse_args(argv)
+    model_path = Path(args.model).expanduser() if args.model else MODEL
+    if not model_path.is_absolute():
+        model_path = ROOT / model_path
+    out_path = Path(args.out).expanduser() if args.out else OUT
+    if not out_path.is_absolute():
+        out_path = ROOT / out_path
+    missing = [str(p) for p in [model_path] + [d for _, d in IMAGE_DIRS]
+               if not p.exists()]
+    if missing:
+        print("error: required inputs missing:", file=sys.stderr)
+        for path in missing:
+            print("-", path, file=sys.stderr)
+        print("Fix: the model and glyphs are bundled in this repo; if you "
+              "deleted them, restore from version control or regenerate "
+              "glyphs with scripts/make_test_assets.py.", file=sys.stderr)
+        return 1
+    try:
+        import tensorflow as tf
+    except ImportError:
+        print("error: TensorFlow not installed. Fix: "
+              "`pip install -r requirements.txt` in your venv.",
+              file=sys.stderr)
+        return 1
+    model_bytes = model_path.read_bytes()
+    interp = tf.lite.Interpreter(model_path=str(model_path), num_threads=1)
     interp.allocate_tensors()
     inp = interp.get_input_details()[0]
     raw_outs = interp.get_output_details()  # RAW order, never sorted here
@@ -67,13 +96,13 @@ def main():
 
     cases = []
     for source, directory in IMAGE_DIRS:
-        for name in sorted(os.listdir(directory)):
+        for name in sorted(p.name for p in directory.iterdir()):
             if not name.lower().endswith(".png"):
                 continue
             m = re.search(r"pair_(\d\d)", name)
             truth = int(m.group(1)) if m else None
-            path = os.path.join(directory, name)
-            raw = open(path, "rb").read()
+            path = directory / name
+            raw = path.read_bytes()
             gray = np.asarray(Image.open(path).convert("L"))
             assert gray.min() < 60 and gray.max() > 200, (
                 f"{name} looks blank (min={gray.min()} max={gray.max()}); "
@@ -94,7 +123,7 @@ def main():
             cases.append({
                 "id": f"{source}:{name}",
                 "source": source,
-                "image": os.path.relpath(path, ROOT),
+                "image": path.relative_to(ROOT).as_posix(),
                 "image_sha256": sha256(raw),
                 "image_shape": list(gray.shape),
                 "ground_truth_pair": truth,
@@ -168,13 +197,17 @@ def main():
                 c["expected"]["matches_ground_truth"] for c in cases),
         },
     }
-    with open(OUT, "w") as fh:
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    with open(out_path, "w", encoding="utf-8") as fh:
         json.dump(doc, fh, indent=2)
-    print(f"wrote {OUT}: {doc['summary']}")
+    print(f"wrote {out_path}: {doc['summary']}")
     for c in cases:
         print(c["id"], "truth", c["ground_truth_pair"],
               "expected", c["expected"]["pair_str"])
 
 
+    return 0
+
+
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
