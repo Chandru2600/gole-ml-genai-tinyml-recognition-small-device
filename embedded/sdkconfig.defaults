@@ -1,0 +1,9 @@
+# Target is set with: idf.py set-target esp32s3
+# CPU at full speed for latency measurement; record clock with results.
+CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y
+# Larger main-task stack: TFLM Invoke() call depth exceeds the default.
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=16384
+# PSRAM is NOT required by this firmware (arena lives in internal SRAM).
+# Enable only if the board variant has it and the arena is moved there;
+# PSRAM access is slower and changes latency numbers.
+# CONFIG_SPIRAM=y

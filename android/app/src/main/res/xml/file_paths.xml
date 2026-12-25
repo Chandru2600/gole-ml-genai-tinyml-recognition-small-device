@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <external-files-path name="benchmark_exports" path="benchmarks/" />
+    <files-path name="internal_exports" path="benchmarks/" />
+    <cache-path name="camera_captures" path="captures/" />
+</paths>

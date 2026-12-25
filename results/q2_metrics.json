@@ -1,0 +1,140 @@
+{
+  "configs": {
+    "two_head_w0.5": {
+      "params": 6116,
+      "font_test": {
+        "pair_acc": 0.9985714285714286,
+        "main_acc": 0.9997619047619047,
+        "modifier_acc": 0.9988095238095238,
+        "n": 4200
+      },
+      "kaggle_test": {
+        "pair_acc": 0.98828125,
+        "main_acc": 0.9921875,
+        "modifier_acc": 0.99609375,
+        "n": 256
+      }
+    },
+    "pair100_w1.0": {
+      "params": 16996,
+      "font_test_pair_acc": 0.9876190476190476,
+      "kaggle_test_pair_acc": 0.984375
+    },
+    "two_head_w1.0_main": {
+      "params": 19700,
+      "font_test": {
+        "pair_acc": 0.99,
+        "main_acc": 0.9985714285714286,
+        "modifier_acc": 0.9911904761904762,
+        "n": 4200
+      },
+      "kaggle_test": {
+        "pair_acc": 0.99609375,
+        "main_acc": 1.0,
+        "modifier_acc": 0.99609375,
+        "n": 256
+      }
+    }
+  },
+  "tflite": {
+    "float32_bytes": 31192,
+    "int8_bytes": 20544,
+    "compression_ratio": 1.5183021806853583,
+    "float32_font_test2000": {
+      "pair_acc": 0.999,
+      "n": 2000,
+      "input_dtype": "<class 'numpy.float32'>",
+      "output_dtypes": [
+        "<class 'numpy.float32'>",
+        "<class 'numpy.float32'>"
+      ],
+      "output_order": [
+        "StatefulPartitionedCall_1:0",
+        "StatefulPartitionedCall_1:1"
+      ],
+      "output_semantics": [
+        "main (tens)",
+        "modifier (units)"
+      ]
+    },
+    "int8_font_test2000": {
+      "pair_acc": 0.9985,
+      "n": 2000,
+      "input_dtype": "<class 'numpy.int8'>",
+      "output_dtypes": [
+        "<class 'numpy.int8'>",
+        "<class 'numpy.int8'>"
+      ],
+      "output_order": [
+        "StatefulPartitionedCall_1:0",
+        "StatefulPartitionedCall_1:1"
+      ],
+      "output_semantics": [
+        "main (tens)",
+        "modifier (units)"
+      ]
+    },
+    "float32_kaggle_test": {
+      "pair_acc": 0.98828125,
+      "n": 256,
+      "input_dtype": "<class 'numpy.float32'>",
+      "output_dtypes": [
+        "<class 'numpy.float32'>",
+        "<class 'numpy.float32'>"
+      ],
+      "output_order": [
+        "StatefulPartitionedCall_1:0",
+        "StatefulPartitionedCall_1:1"
+      ],
+      "output_semantics": [
+        "main (tens)",
+        "modifier (units)"
+      ]
+    },
+    "int8_kaggle_test": {
+      "pair_acc": 0.98828125,
+      "n": 256,
+      "input_dtype": "<class 'numpy.int8'>",
+      "output_dtypes": [
+        "<class 'numpy.int8'>",
+        "<class 'numpy.int8'>"
+      ],
+      "output_order": [
+        "StatefulPartitionedCall_1:0",
+        "StatefulPartitionedCall_1:1"
+      ],
+      "output_semantics": [
+        "main (tens)",
+        "modifier (units)"
+      ]
+    },
+    "host_benchmark_float32": {
+      "runs": 500,
+      "warmup": 50,
+      "threads": 4,
+      "avg_ms": 0.19612253000650526,
+      "median_ms": 0.0681594999605295,
+      "p95_ms": 0.14112254988276599,
+      "throughput_per_s": 5098.853252437803,
+      "provenance": "measured on host CPU (not a small device)"
+    },
+    "host_benchmark_int8": {
+      "runs": 500,
+      "warmup": 50,
+      "threads": 4,
+      "avg_ms": 0.31596496800102614,
+      "median_ms": 0.11343749997649866,
+      "p95_ms": 0.272478000010778,
+      "throughput_per_s": 3164.9078261003683,
+      "provenance": "measured on host CPU (not a small device)"
+    },
+    "host": {
+      "cpu": "AMD EPYC 9D25 (4 vCPU allocated)",
+      "os": "Linux x86_64",
+      "tensorflow": "2.22.1",
+      "note": "host-measured only; physical device BLOCKED"
+    },
+    "arena_estimate_bytes_calculated": 42048,
+    "output_order_note": "TFLite lists modifier output first; evaluation sorts outputs by tensor name so main precedes modifier. Deployment code must do the same."
+  }
+}

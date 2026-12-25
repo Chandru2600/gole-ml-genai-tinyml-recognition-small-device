@@ -1,0 +1,8 @@
+// Top-level build file. Versions pinned 2026-12-25; verify against the
+// Android Studio / Gradle version actually installed before building —
+// this project was authored without a JDK or Android SDK and has never
+// been built (see README.md).
+plugins {
+    id 'com.android.application' version '8.5.2' apply false
+    id 'org.jetbrains.kotlin.android' version '2.0.20' apply false
+}
