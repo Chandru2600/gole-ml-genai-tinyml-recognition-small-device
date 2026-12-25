@@ -90,9 +90,13 @@ python scripts/benchmark_host.py              # host latency rerun, raw samples 
 python tests/test_cross_platform.py           # contract tests (no TF needed)
 ```
 
-`scripts/train_q2.py` also loads `models/gole_two_head.keras` (the
-wider main model) for comparison; see `models/README.md` for the
-expected model files. Android preprocessing now matches training
+`scripts/train_q2.py` optionally loads `models/gole_two_head.keras`
+(the wider main model, not bundled; produced by
+`notebooks/train_on_colab.ipynb`) for comparison — absent, that config
+is recorded as skipped. See `models/README.md`. Every script accepts
+`--help` and exits with setup instructions (no traceback) when its
+external inputs (dataset/font/TensorFlow) are missing. Full test suite:
+`python -m pytest tests -v`. Android preprocessing now matches training
 (ink-bbox crop + invert ink=1; V1 mismatch fixed in V2).
 
 ## Repository structure
