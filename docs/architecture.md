@@ -68,11 +68,14 @@ These are different claims and must never be merged:
 - **Calculated estimates**: the tensor-arena figure in the script is an
   arithmetic estimate (model bytes plus largest activation maps), not
   a measured arena. It is a planning number only.
-- **Device-measured** (not available at packaging time): latency,
-  memory (PSS/arena actually used), and accuracy measured by running
-  the model on physical hardware. No such numbers exist in this
-  repository until the Android app or the embedded firmware below is
-  built, run on a real device/board, and its exported log committed.
+- **Device-measured** (still not available): latency, memory
+  (PSS/arena actually used), and accuracy measured by running the model
+  on physical hardware. The Android APK now builds and the ESP32-S3
+  firmware build was attempted in V2 (see below), but nothing has run
+  on a physical phone or board, so no such numbers exist in this
+  repository until a real run's exported log is committed. Emulator
+  and host-stub runs are neither host benchmarks nor device
+  measurements and must be labelled as what they are.
 
 Any result quoted from this repo must say which of the three it is.
 
@@ -85,24 +88,31 @@ camera capture, and exports JSON/CSV with device model, Android
 version, latency samples, and memory snapshots. Single-threaded CPU,
 NNAPI off, as the reproducible baseline.
 
-**Status: code complete, never built, never run.** The authoring
-machine had no JDK/Android SDK/Gradle, so there is no APK and no
-on-device number from this app. The model asset and test images are
-not included (see `android/app/src/main/assets/README.md`); add the
-real int8 model (renamed to `gole_int8.tflite`) and stored crops
-before building. `results/device_testing_options.md` records free
-physical-device testing routes that were researched but not used (no
-APK, no authorised account).
+**Status (V2, 2026-12-25): debug APK built, host unit tests pass,
+never run on a device/emulator.** Temurin JDK 17.0.21.1+2, Gradle 8.7
+wrapper, AGP 8.5.2, Kotlin 2.0.20, SDK/build-tools 34, TFLite 2.16.1.
+APK 19,298,771 bytes, SHA-256
+`d876174ce3d620c97345bc842bdc9968d0e7b23df8374ad1c7a3cb9046a82c75`
+(debug-signed, 4-ABI TFLite JNI dominates size). No `/dev/kvm` in the
+build sandbox, so no emulator run was attempted.
 
-**Preprocessing warning (must fix before any device run):** training
-uses ink = 1 (dark glyph on light background is inverted in
-`normalise_glyph`, after an ink-bounding-box crop and square pad).
-The Android app currently ships with `INVERT = false` and plain
-resize + luminance/255, i.e. ink near 0 and no bbox crop. That does
-not match training. Set `INVERT = true` (and ideally add the same
-bbox-crop/pad) in `MainActivity.kt`, record the change, and only then
-trust on-device predictions. The same check applies to any stored
-test images: they must be prepared with the training preprocessing.
+**Preprocessing (fixed in V2):** the app now matches training —
+ink-bbox crop (luminance < 160, pad max(2, 12%)), square pad, resize
+32x32 (bilinear vs Python LANCZOS), invert ink=1, quantise with the
+tensor scale/zero-point. Pure logic (`GoleLogic.kt`) is unit-tested
+against `tests/cross_platform_vectors.json` (20 glyphs, Python
+reference). V1 stored test PNGs were blank solid-grey (asset bug);
+V2 regenerates real glyphs via `scripts/make_test_assets.py` and
+asserts non-blank in tests. Camera path assumes one glyph filling the
+frame; no scene segmentation.
+
+**Output-order contract (all platforms):** RAW interpreter output
+index 0 = modifier (units, tensor `StatefulPartitionedCall_1:1`),
+index 1 = main (tens, `:0`). Sorting by tensor name or using
+signature names (`output_0`=main, `output_1`=modifier) reverses this.
+Metrics JSON entries listing `output_order` sorted by name therefore
+read [main, modifier], while Android/ESP32 code uses raw
+[modifier, main]. `pair = 10*main + modifier` either way.
 
 ## Embedded path (`embedded/`)
 
@@ -115,11 +125,16 @@ calls, and serial output of pair, latency, arena usage, and heap.
 `embedded/scripts/model_to_header.py` converts a `.tflite` file to a C
 array header.
 
-**Status: not compiled, not flashed, not run.** No ESP-IDF toolchain
-or board was available; `model_data.h` / `test_image.h` are explicit
-placeholders and the tensor-arena size is an unverified estimate to be
-shrunk to the measured `arena_used_bytes` after a real run. No latency,
-arena, or accuracy figure in this repository comes from this firmware.
+**Status (V2, 2026-12-25): compiled for ESP32-S3, not flashed/run.**
+ESP-IDF v5.3.2 + esp-tflite-micro 1.4.4 + esp-nn 1.6.0;
+`gole_tflm_benchmark.bin` 375,376 bytes, SHA-256
+`d3f32f1278c5e5135b69a97abbe52309e09f78ebcec61c86b33b0e0f6ef1d419`.
+Real model header (byte-identical to the int8 .tflite) and real
+pair-42 test glyph (V1 array was blank). Resolver registers only the
+graph's 6 ops. Host stub test of the firmware logic passes. Arena
+remains a 128 KiB starting allocation; `arena_used_bytes` is unknown
+until a board run. No latency/arena/accuracy figure comes from this
+firmware yet.
 
 ## Limitations
 
