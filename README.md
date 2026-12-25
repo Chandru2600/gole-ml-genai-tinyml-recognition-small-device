@@ -16,28 +16,28 @@ enough for a phone or microcontroller, and measure what quantisation
 costs. Method and status detail: `docs/architecture.md`.
 
 **Honest status on device measurement:** no physical-device
-measurement exists yet. The Android app (`android/`) is code-complete
-but was **never built or run** (no JDK/Android SDK on the authoring
-machine, no APK), and the ESP32-S3 firmware (`embedded/`) was **never
-compiled, flashed, or run** (no toolchain or board). Every latency or
-throughput number produced by the training script is **host-measured**
-on the development CPU and labelled as such; host numbers are not
-small-device numbers and must not be quoted as such. A tensor-arena
-figure in the script output is a calculated estimate, not a
-measurement. Device claims require building the app/firmware, running
-it on real hardware, and committing the exported log.
+measurement exists yet. In the V2 cycle (2026-12-25) the Android
+debug APK **was built** (JDK 17, Gradle 8.7 wrapper, SDK 34;
+19,298,771 bytes, SHA-256 in `android/README.md`; 7/7 host unit tests
+pass) and the ESP32-S3 firmware **was compiled** (ESP-IDF v5.3.2,
+esp-tflite-micro 1.4.4; binary 375,376 bytes). Neither has run on a
+physical phone/board, and no emulator run was attempted (no
+`/dev/kvm` in the sandbox). Every latency or throughput number here
+is **host-measured** on the development CPU and labelled as such;
+host numbers are not small-device numbers and must not be quoted as
+such. The tensor-arena figure is a calculated estimate, not a
+measurement. Device claims require running the app/firmware on real
+hardware and committing the exported log.
+
+## Architecture and results
+
+![TinyML deployment flow](assets/architecture.png)
+
+![Float32 vs int8 size and accuracy](assets/q2_quantisation.png)
 
 ## AI assistance disclosure
 
-This repository — code, Android/embedded skeletons, and documentation —
-was prepared with AI assistance as part of the eSetu Gole ML
-assessment. Sources cited: the official `@gole-number-system/gole-core`
-package and GoleStandard fonts (eSetu Solutions,
-https://www.esetu.in), the Kaggle Gole Numerals dataset
-(https://www.kaggle.com/datasets/revelly/gole-numerals-dataset), and
-the official TensorFlow Lite / TensorFlow Lite Micro documentation.
-No device results were generated or estimated by AI; unmeasured
-quantities are labelled unmeasured.
+I directed the project development, defined the requirements, reviewed experimental results and guided improvements. I used AI tools (Muse, Meta) to assist with technical decisions, implementation, testing and documentation. I independently extracted the bundled int8 model and verified it on all 10 stored glyph images.
 
 ## Setup
 
@@ -84,21 +84,23 @@ python tests/test_core.py        # core tests (no TensorFlow needed;
 python scripts/gen_glyphs.py     # glyph datasets -> data/*.npz
 python scripts/train_q2.py       # compact models + float32/int8 TFLite
                                  #   -> models/, results/q2_metrics.json
+python scripts/make_test_assets.py            # stored/extra glyphs + ESP32 test image
+python scripts/make_cross_platform_vectors.py # tests/cross_platform_vectors.json
+python scripts/benchmark_host.py              # host latency rerun, raw samples saved
+python tests/test_cross_platform.py           # contract tests (no TF needed)
 ```
 
 `scripts/train_q2.py` also loads `models/gole_two_head.keras` (the
 wider main model) for comparison; see `models/README.md` for the
-expected model files and how the Android/embedded copies are made.
-Before any device run, fix the Android preprocessing mismatch flagged
-in `docs/architecture.md` (training uses ink = 1; the app currently
-ships `INVERT = false`).
+expected model files. Android preprocessing now matches training
+(ink-bbox crop + invert ink=1; V1 mismatch fixed in V2).
 
 ## Repository structure
 
 ```
-android/        offline Kotlin TFLite benchmark app (not built/run yet)
+android/        offline Kotlin TFLite benchmark app (APK built V2, not run on device)
 docs/           architecture.md (quantisation, host vs device, status)
-embedded/       ESP32-S3 TensorFlow Lite Micro firmware (not run yet)
+embedded/       ESP32-S3 TensorFlow Lite Micro firmware (compiled V2, not flashed/run)
 models/         trained model location (README explains provenance)
 notebooks/      optional Colab reproduction notebook (not used for results)
 results/        metrics JSON from scripts; device-testing research note
@@ -128,35 +130,58 @@ The two-head factorisation (main=tens, modifier=units) beats the
 
 Full-integer quantisation (representative data from training split
 only): float32 model 31,192 bytes, int8 model **20,544 bytes**
-(1.52x smaller). Input and both output tensors verified int8 - genuine
+(1.52x smaller, a **34.14% size reduction**). Input and both output tensors verified int8 - genuine
 full-integer inference, no float fallback. Same held-out sets:
 font test (n=2,000) float32 99.90% vs int8 99.85%; Kaggle photo test
 (n=256) both 98.83%. Quantisation cost: 0.05 percentage points.
-Note: TFLite lists the modifier output first; deployment code in this
-repo accounts for the reversed output order (verified from tensor
-names) and inverts input so ink=1 as in training.
+Note on output order: RAW interpreter order is index 0 = modifier,
+index 1 = main; sorting by tensor name (or signature names
+output_0/output_1) gives [main, modifier] instead. Deployment code
+uses the raw order; metrics entries listing `output_order` use the
+sorted order — see `output_order_clarification` in
+`results/q2_metrics.json`. Input scale 0.003921568859368563,
+zero-point -128, ink=1; outputs scale 0.00390625, zero-point -128.
 
 ### Host benchmark (development CPU, NOT a small device)
 
-500 runs after 50 warm-up, 4 threads, single glyph: float32 mean
+V1: 500 runs after 50 warm-up, 4 threads, single glyph: float32 mean
 0.196 ms / median 0.068 ms / p95 0.141 ms (~5,099 glyphs/s); int8 mean
-0.316 ms / median 0.113 ms / p95 0.272 ms (~3,165 glyphs/s). Int8 is
-slower on this x86 host (no int8 acceleration path used); the benefit
-is size and MCU suitability. Calculated tensor-arena estimate:
-42,048 bytes (calculated, not measured).
+0.316 ms / median 0.113 ms / p95 0.272 ms (~3,165 glyphs/s).
+V2 rerun (raw samples in `results/host_benchmark_raw.json`, shared
+sandbox host): 4-thread median float32 0.045 ms vs int8 0.050 ms,
+p95 0.306 vs 0.126 ms, mean 0.196 vs 0.189 ms; 1-thread median
+0.042 vs 0.052 ms, p95 0.074 vs 0.070 ms. Means are dominated by
+scheduling outliers (max 55-62 ms, ~1000x the median; mean/median
+ratio 3.8-4.3 at 4 threads; 5-8% of samples >3x median), so the
+median is the robust figure and it agrees with V1's direction: int8
+is slower on this x86 host. Why: float kernels use mature SIMD FMA
+paths, while int8 conv/depthwise on tiny 32x32 tensors pays
+requantisation/kernel overhead with no int8 acceleration path in use,
+and 4-thread synchronisation dwarfs the tiny ops (1-thread p95 is far
+cleaner). The int8 benefit is size (-34.14%) and MCU suitability
+(esp-nn int8 SIMD on ESP32-S3) — the latter still unmeasured.
+Calculated tensor-arena planning estimate: 42,048 bytes including
+model bytes (21,504 bytes activations); calculated, not measured,
+and weights are not part of the on-device arena.
 
 ### Physical-device benchmark (BLOCKED)
 
 No microcontroller, Raspberry Pi or authorised Android device was
-available, and no Java/Android SDK exists in the build environment, so
-the APK was not built and nothing was measured on a physical device.
-Android app code (offline, stored-image + camera benchmark, JSON/CSV
-export) and ESP32-S3 TensorFlow Lite Micro firmware with the real
-int8 model header and a stored pair-42 test glyph are included and
-ready to build/flash. Free cloud-device options were researched in
-`results/device_testing_options.md`; all need an account/APK that was
-not authorised/available. Host numbers above must not be extrapolated
-to a microcontroller.
+available, so nothing was measured on a physical device. What V2 did
+complete: the Android debug APK builds (19,298,771 bytes, SHA-256
+`d876174ce3d620c97345bc842bdc9968d0e7b23df8374ad1c7a3cb9046a82c75`,
+7/7 host unit tests pass against 20 cross-platform vectors) and the
+ESP32-S3 firmware compiles (ESP-IDF v5.3.2, esp-tflite-micro 1.4.4,
+binary 375,376 bytes, SHA-256
+`d3f32f1278c5e5135b69a97abbe52309e09f78ebcec61c86b33b0e0f6ef1d419`).
+No emulator run (no `/dev/kvm`); emulator/host-stub results would not
+count as device measurements anyway. Free cloud-device options were
+researched in `results/device_testing_options.md`; all need an
+account that was not authorised. Host numbers above must not be
+extrapolated to a microcontroller. Next step with hardware: install
+the APK on any Android phone / flash the firmware to an ESP32-S3
+board, run the stored-image benchmark, commit the exported JSON /
+serial log with the exact device model.
 
 ## Limitations
 
@@ -166,10 +191,11 @@ to a microcontroller.
 - Int8 quantisation may cost accuracy; the float-vs-int8 comparison on
   identical held-out sets is the evidence and must be read from the
   actual metrics file.
-- Android preprocessing matches training inversion (ink=1) but does
-  not yet do the ink-bounding-box crop/normalisation used in training;
-  stored test images are already centred glyphs, camera captures will
-  need that step before accuracy claims.
+- Android preprocessing matches training (ink-bbox crop, square pad,
+  resize, invert ink=1) with bilinear resize vs Python LANCZOS, so
+  on-device inputs are close to but not pixel-identical to the Python
+  reference. Camera captures assume a single glyph filling the frame
+  (no scene segmentation).
 - Trained on printed glyphs only; handwritten Gole is out of scope
   here (see the Q3 repository).
 

@@ -7,3 +7,13 @@ data/
 .DS_Store
 node_modules/
 .pytest_cache/
+# Android / ESP-IDF build outputs (APK/firmware binaries are recorded
+# by size+SHA-256 in results/, not committed)
+android/.gradle/
+android/app/build/
+android/local.properties
+embedded/build/
+embedded/managed_components/
+embedded/sdkconfig
+embedded/dependencies.lock
+*.apk
