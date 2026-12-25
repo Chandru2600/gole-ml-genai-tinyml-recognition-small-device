@@ -1,5 +1,11 @@
 # Gole ML — TinyML Recognition on a Small Device (Q2)
 
+## Dataset Preview
+
+[10 INT8 glyph examples and a runnable prediction script](sample_dataset/README.md)
+
+## Overview
+
 Shrink the Gole glyph recogniser for small-device deployment: compare
 compact configurations, convert the chosen model to float32 and
 full-integer int8 TensorFlow Lite, and provide Android and
@@ -37,7 +43,7 @@ hardware and committing the exported log.
 
 ## AI assistance disclosure
 
-I directed the project development, defined the requirements, reviewed experimental results and guided improvements. I used AI tools (Muse, Meta) to assist with technical decisions, implementation, testing and documentation. I independently extracted the bundled int8 model and verified it on all 10 stored glyph images.
+I directed the project development, defined the requirements, reviewed experimental results and guided improvements. I used AI tools (Muse, Meta) to assist with technical decisions, implementation, testing and documentation. Host testing with ChatGPT verified the bundled INT8 model on all 10 stored glyphs.
 
 ## Setup
 

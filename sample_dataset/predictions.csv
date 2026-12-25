@@ -1,0 +1,11 @@
+file,expected,predicted,correct
+pair_00.png,00,00,True
+pair_07.png,07,07,True
+pair_13.png,13,13,True
+pair_25.png,25,25,True
+pair_36.png,36,36,True
+pair_42.png,42,42,True
+pair_58.png,58,58,True
+pair_70.png,70,70,True
+pair_81.png,81,81,True
+pair_99.png,99,99,True
