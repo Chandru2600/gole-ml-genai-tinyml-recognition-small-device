@@ -9,10 +9,14 @@
 // Input comes from a stored test array (test_image.h); no camera is wired
 // up. Results and per-inference latency go to the serial console.
 //
-// Honest status (2026-12-25): written without an ESP-IDF toolchain or a
-// board. NOT compiled, NOT flashed, NOT run. model_data.h and
-// test_image.h are placeholders. No latency/memory figure in this
-// repository comes from this firmware.
+// Honest status (V2, 2026-12-25): model_data.h is the real int8 model
+// (20,544 bytes, SHA-256 verified against models/gole_tiny_int8.tflite)
+// and test_image.h is a real normalised pair-42 glyph (regenerated;
+// the V1 array was blank). The pure decode logic (gole_decode.h) and
+// this file's fill/decode/report path are host-compiled and host-tested
+// with stub ESP-IDF/TFLM headers (embedded/host_test/). The firmware
+// has NOT been compiled with ESP-IDF, flashed, or run on a board. No
+// latency/memory figure in this repository comes from this firmware.
 //
 // TFLM API note: this targets the esp-tflite-micro component (Espressif's
 // TFLite Micro port, which bundles esp-nn optimised kernels). Recent TFLM
@@ -28,11 +32,12 @@
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_timer.h"
-#include "tensorflow/lite/micro/all_ops_resolver.h"
 #include "tensorflow/lite/micro/micro_interpreter.h"
+#include "tensorflow/lite/micro/micro_mutable_op_resolver.h"
 #include "tensorflow/lite/micro/micro_log.h"
-#include "tensorflow/lite/schema/schema_generated.h"
+#include "tensorflow/lite/micro/schema/schema_generated.h"  // esp-tflite-micro 1.4.x path
 
+#include "gole_decode.h"
 #include "model_data.h"
 #include "test_image.h"
 
@@ -63,31 +68,28 @@ const char* kTag = "gole_tflm";
 //      and report BOTH numbers. arena_used_bytes() is the only honest
 //      figure; the estimate above is just a starting point.
 //
-// Whether 128 KiB is enough for the actual trained model is UNVERIFIED:
-// no model existed when this was written. If AllocateTensors() fails,
-// increase the arena (or move it to PSRAM, accepting slower access) and
-// say so in the report.
+// Whether 128 KiB is enough is still UNVERIFIED on hardware. For the
+// actual graph the largest activations are 32x32x12=12,288 B,
+// 16x16x24=6,144 B and 8x8x48=3,072 B (int8), so 128 KiB is generous;
+// the calculated planning estimate in results/q2_metrics.json is
+// 42,048 B including model bytes, of which 21,504 B is activations.
+// If AllocateTensors() fails, increase the arena (or move it to PSRAM,
+// accepting slower access) and say so in the report.
 constexpr int kTensorArenaSize = 128 * 1024;
 alignas(16) static uint8_t tensor_arena[kTensorArenaSize];
 
 constexpr int kWarmupRuns = 5;
 constexpr int kTimedRuns = 50;
 
-int ArgMax(const float* scores, int count) {
-  int best = 0;
-  for (int i = 1; i < count; ++i) {
-    if (scores[i] > scores[best]) best = i;
-  }
-  return best;
-}
-
-// Copies the stored 32x32 grayscale image into the input tensor, applying
-// the tensor's dtype and quantisation parameters. Pixel convention must
-// match training (assumed: luminance/255, dark glyph on light background,
-// no inversion -- same assumption as the Android app).
+// Copies the stored 32x32 image into the input tensor, applying the
+// tensor's dtype and quantisation parameters. test_image.h already
+// encodes the training convention (ink=1 scaled 0-255), so the value is
+// pixel/255 with NO inversion. (A camera path would instead start from
+// dark-on-light luminance and must invert after ink-bbox normalisation,
+// as the Android app does.)
 bool FillInput(TfLiteTensor* input) {
   const int pixels = kTestImageWidth * kTestImageHeight;
-  if (input->bytes < static_cast<size_t>(pixels) &&
+  if (static_cast<size_t>(input->bytes) < static_cast<size_t>(pixels) &&
       input->type != kTfLiteFloat32) {
     MicroPrintf("input tensor too small: %d bytes", input->bytes);
     return false;
@@ -98,28 +100,14 @@ bool FillInput(TfLiteTensor* input) {
       case kTfLiteFloat32:
         input->data.f[i] = v;
         break;
-      case kTfLiteInt8: {
-        const float scale = input->params.scale;
-        const int zp = input->params.zero_point;
-        int q = (scale > 0.0f)
-                    ? static_cast<int>(std::lround(v / scale)) + zp
-                    : static_cast<int>(std::lround(v * 255.0f)) - 128;
-        if (q < -128) q = -128;
-        if (q > 127) q = 127;
-        input->data.int8[i] = static_cast<int8_t>(q);
+      case kTfLiteInt8:
+        input->data.int8[i] = gole::QuantiseInt8(
+            v, input->params.scale, input->params.zero_point);
         break;
-      }
-      case kTfLiteUInt8: {
-        const float scale = input->params.scale;
-        const int zp = input->params.zero_point;
-        int q = (scale > 0.0f)
-                    ? static_cast<int>(std::lround(v / scale)) + zp
-                    : static_cast<int>(std::lround(v * 255.0f));
-        if (q < 0) q = 0;
-        if (q > 255) q = 255;
-        input->data.uint8[i] = static_cast<uint8_t>(q);
+      case kTfLiteUInt8:
+        input->data.uint8[i] = gole::QuantiseUInt8(
+            v, input->params.scale, input->params.zero_point);
         break;
-      }
       default:
         MicroPrintf("unsupported input type %d", input->type);
         return false;
@@ -139,12 +127,14 @@ int ReadScores(const TfLiteTensor* output, float* scores, int max_count) {
         scores[i] = output->data.f[i];
         break;
       case kTfLiteInt8:
-        scores[i] = (output->data.int8[i] - output->params.zero_point) *
-                    output->params.scale;
+        scores[i] = gole::Dequantise(output->data.int8[i],
+                                     output->params.scale,
+                                     output->params.zero_point);
         break;
       case kTfLiteUInt8:
-        scores[i] = (output->data.uint8[i] - output->params.zero_point) *
-                    output->params.scale;
+        scores[i] = gole::Dequantise(output->data.uint8[i],
+                                     output->params.scale,
+                                     output->params.zero_point);
         break;
       default:
         scores[i] = 0.0f;
@@ -172,11 +162,18 @@ extern "C" void app_main(void) {
     return;
   }
 
-  // AllOpsResolver pulls in every kernel (larger firmware, simplest bring-
-  // up). For a size-honest build, switch to MutableOpResolver registering
-  // only the ops the trained graph uses and report the firmware size
-  // difference.
-  static tflite::AllOpsResolver resolver;
+  // Only the 6 ops the trained graph actually uses (verified from the
+  // .tflite with the TFLite analyser on 2026-12-25: CONV_2D x4,
+  // DEPTHWISE_CONV_2D x3, MAX_POOL_2D x2, MEAN, FULLY_CONNECTED x2,
+  // SOFTMAX x2). MicroMutableOpResolver keeps firmware size honest vs
+  // AllOpsResolver; if the graph changes, update this list.
+  static tflite::MicroMutableOpResolver<6> resolver;
+  resolver.AddConv2D();
+  resolver.AddDepthwiseConv2D();
+  resolver.AddMaxPool2D();
+  resolver.AddMean();
+  resolver.AddFullyConnected();
+  resolver.AddSoftmax();
   static tflite::MicroInterpreter interpreter(model, resolver, tensor_arena,
                                               kTensorArenaSize);
 
@@ -228,9 +225,11 @@ extern "C" void app_main(void) {
       ReadScores(interpreter.output(0), modifier_scores, 16);
   const int main_count =
       ReadScores(interpreter.output(1), main_scores, 16);
-  const int main_digit = ArgMax(main_scores, main_count);
-  const int modifier_digit = ArgMax(modifier_scores, modifier_count);
-  const int pair = main_digit * 10 + modifier_digit;
+  const gole::DecodedPair decoded = gole::DecodeRawOutputs(
+      modifier_scores, modifier_count, main_scores, main_count);
+  const int main_digit = decoded.main_digit;
+  const int modifier_digit = decoded.modifier_digit;
+  const int pair = decoded.pair();
 
   // Serial output: one machine-readable line plus a human summary.
   printf("GOLE_RESULT pair=%02d main=%d modifier=%d expected=%d "
