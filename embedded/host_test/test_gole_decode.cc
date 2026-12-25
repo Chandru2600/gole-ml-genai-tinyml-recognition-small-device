@@ -5,9 +5,12 @@
 // it is NOT an ESP-IDF build and NOT a device measurement.
 //
 // Build & run (from repo root):
-//   g++ -std=c++17 -Wall -Wextra -I embedded/host_test/stubs
-//       -I embedded/main embedded/host_test/test_gole_decode.cc
-//       embedded/main/main.cc -o /tmp/test_gole_decode && /tmp/test_gole_decode
+//   mkdir -p build && g++ -std=c++17 -Wall -Wextra
+//       -I embedded/host_test/stubs -I embedded/main
+//       embedded/host_test/test_gole_decode.cc embedded/main/main.cc
+//       -o build/test_gole_decode && ./build/test_gole_decode
+//   (Windows: use g++ from MSYS2/MinGW or WSL; output is
+//    build\\test_gole_decode.exe there.)
 #include <cmath>
 #include <cstdio>
 #include <cstring>
