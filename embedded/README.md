@@ -32,6 +32,23 @@ test image and reporting pair + latency over serial.
   quantisation/decode/model/test-image — all pass on host. That is a
   logic check, not a device measurement.
 
+## Host logic test (no ESP-IDF, no board)
+
+From the repository root, with any C++17 compiler:
+
+```bash
+mkdir -p build
+g++ -std=c++17 -Wall -Wextra -I embedded/host_test/stubs -I embedded/main \
+    embedded/host_test/test_gole_decode.cc embedded/main/main.cc \
+    -o build/test_gole_decode
+./build/test_gole_decode
+```
+
+This compiles the real firmware `main.cc` against stub headers and
+checks quantisation/decode/model/test-image. It is a host logic check,
+not a device measurement. On Windows use g++ from MSYS2/MinGW or WSL
+(output `build\test_gole_decode.exe`).
+
 ## Why ESP32-S3 (over Arduino Nano 33 BLE Sense)
 
 - **Memory headroom:** 512 KiB internal SRAM (plus PSRAM on common
