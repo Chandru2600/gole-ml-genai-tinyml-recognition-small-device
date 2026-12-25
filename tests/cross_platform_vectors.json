@@ -1,0 +1,1678 @@
+{
+  "schema": "gole-cross-platform-vectors/v1",
+  "generated_by": "scripts/make_cross_platform_vectors.py (Python reference, TensorFlow Lite interpreter, host)",
+  "model": {
+    "path": "models/gole_tiny_int8.tflite",
+    "bytes": 20544,
+    "sha256": "e59e537d0015eca31c26c9ce32ff4dee31a28c04d5890d23136f934e941d88e0",
+    "input": {
+      "name": "serving_default_glyph:0",
+      "shape": [
+        1,
+        32,
+        32,
+        1
+      ],
+      "dtype": "int8",
+      "quantization_scale": 0.003921568859368563,
+      "quantization_zero_point": -128,
+      "quantise_rule": "q = clip(round(v/scale) + zero_point, -128, 127)"
+    },
+    "outputs_raw_order": [
+      {
+        "raw_index": 0,
+        "name": "StatefulPartitionedCall_1:1",
+        "semantics": "modifier (units)",
+        "shape": [
+          1,
+          10
+        ],
+        "dtype": "int8",
+        "quantization_scale": 0.00390625,
+        "quantization_zero_point": -128,
+        "dequantise_rule": "v = (q - zero_point) * scale"
+      },
+      {
+        "raw_index": 1,
+        "name": "StatefulPartitionedCall_1:0",
+        "semantics": "main (tens)",
+        "shape": [
+          1,
+          10
+        ],
+        "dtype": "int8",
+        "quantization_scale": 0.00390625,
+        "quantization_zero_point": -128,
+        "dequantise_rule": "v = (q - zero_point) * scale"
+      }
+    ],
+    "output_order_warning": "RAW interpreter order is [modifier, main]. Sorting outputs by tensor name (StatefulPartitionedCall_1:0 before :1) or using signature names (output_0=main, output_1=modifier) gives [main, modifier] instead. Metrics JSON entries that list output_order sorted by name use the sorted order; Android/ESP32 code uses raw index 0=modifier, 1=main. pair = 10*main + modifier."
+  },
+  "preprocessing_reference": "src/common.py:normalise_glyph - grayscale, ink = luminance<160, ink-bbox crop with pad=max(2, 12% of max side), square pad with 255, resize 32x32 (PIL LANCZOS in Python; bilinear in Kotlin, so pixel-exact equality is not claimed), invert so ink=1.",
+  "cases": [
+    {
+      "id": "android_stored:pair_00.png",
+      "source": "android_stored",
+      "image": "android/app/src/main/assets/test_images/pair_00.png",
+      "image_sha256": "9d95951d41466c260aac200eb9a7737da7548186260c1ff2bcc1045cfcb8e02d",
+      "image_shape": [
+        160,
+        160
+      ],
+      "ground_truth_pair": 0,
+      "input_normalised": {
+        "convention": "32x32 float32 in [0,1], ink=1, background=0",
+        "min": 0.0,
+        "max": 1.0,
+        "mean": 0.139568030834198,
+        "ink_pixels_gt_0.5": 143,
+        "float32_sha256": "9aded6814fa9fdc9a1cb5310060ed473acc5785839083e05d9a8eba20a3ba2e1",
+        "int8_sha256": "21aa94e297d1bc2a3a5b126b2f8b85eee9a79bee88ceb04b308259de46c3420f",
+        "int8_min": -128,
+        "int8_max": 127
+      },
+      "expected": {
+        "main_digit": 0,
+        "modifier_digit": 0,
+        "pair": 0,
+        "pair_str": "00",
+        "matches_ground_truth": true
+      },
+      "raw_int8_outputs": [
+        [
+          127,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128
+        ],
+        [
+          127,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128
+        ]
+      ],
+      "dequantised_outputs": [
+        [
+          0.99609375,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.99609375,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      ]
+    },
+    {
+      "id": "android_stored:pair_07.png",
+      "source": "android_stored",
+      "image": "android/app/src/main/assets/test_images/pair_07.png",
+      "image_sha256": "f70a2c78e16e2e25fa6b263afc68525c999044bf56834fbcf2fc70eee87ba075",
+      "image_shape": [
+        160,
+        160
+      ],
+      "ground_truth_pair": 7,
+      "input_normalised": {
+        "convention": "32x32 float32 in [0,1], ink=1, background=0",
+        "min": 0.0,
+        "max": 1.0,
+        "mean": 0.12759268283843994,
+        "ink_pixels_gt_0.5": 130,
+        "float32_sha256": "5b2270a30233c4c053ad25ea633bcedef68afebf909433e52e12734eab3fc1ba",
+        "int8_sha256": "150726668bd81caa6924ac2fe88375c8758049283ed12fda6b765a2e47b8f188",
+        "int8_min": -128,
+        "int8_max": 127
+      },
+      "expected": {
+        "main_digit": 0,
+        "modifier_digit": 7,
+        "pair": 7,
+        "pair_str": "07",
+        "matches_ground_truth": true
+      },
+      "raw_int8_outputs": [
+        [
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          127,
+          -128,
+          -128
+        ],
+        [
+          127,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128
+        ]
+      ],
+      "dequantised_outputs": [
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.99609375,
+          0.0,
+          0.0
+        ],
+        [
+          0.99609375,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      ]
+    },
+    {
+      "id": "android_stored:pair_13.png",
+      "source": "android_stored",
+      "image": "android/app/src/main/assets/test_images/pair_13.png",
+      "image_sha256": "20ffce6d2586956b19191d8ed9bf6d9e3838782de9d158dfb669e95f91ad6819",
+      "image_shape": [
+        160,
+        160
+      ],
+      "ground_truth_pair": 13,
+      "input_normalised": {
+        "convention": "32x32 float32 in [0,1], ink=1, background=0",
+        "min": 0.0,
+        "max": 1.0,
+        "mean": 0.09508655965328217,
+        "ink_pixels_gt_0.5": 101,
+        "float32_sha256": "be8344e5be67c8a0722a4550f3e51a4a6a861da1b228a471ec0d5eff1126ad11",
+        "int8_sha256": "f4036db1db400120948fd2e213f177c0eab673e05f6103fe70729d45ce1ad3b6",
+        "int8_min": -128,
+        "int8_max": 127
+      },
+      "expected": {
+        "main_digit": 1,
+        "modifier_digit": 3,
+        "pair": 13,
+        "pair_str": "13",
+        "matches_ground_truth": true
+      },
+      "raw_int8_outputs": [
+        [
+          -128,
+          -128,
+          -128,
+          127,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128
+        ],
+        [
+          -128,
+          127,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128
+        ]
+      ],
+      "dequantised_outputs": [
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.99609375,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.99609375,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      ]
+    },
+    {
+      "id": "android_stored:pair_25.png",
+      "source": "android_stored",
+      "image": "android/app/src/main/assets/test_images/pair_25.png",
+      "image_sha256": "e7bd80fba365a72bfcfbfd9e727a24f8a5c2ec1cb0f0efe369e013209b02ca82",
+      "image_shape": [
+        160,
+        160
+      ],
+      "ground_truth_pair": 25,
+      "input_normalised": {
+        "convention": "32x32 float32 in [0,1], ink=1, background=0",
+        "min": 0.0,
+        "max": 1.0,
+        "mean": 0.11434589326381683,
+        "ink_pixels_gt_0.5": 114,
+        "float32_sha256": "a6190b0e3140f7ca5f300d324d756ddbfaf5e7cdbb87f07f96ba4f9b36b3bb07",
+        "int8_sha256": "a57f184dc51db34401f85465768d6b36e77ea9a25345edb71f010b15560ecd38",
+        "int8_min": -128,
+        "int8_max": 127
+      },
+      "expected": {
+        "main_digit": 2,
+        "modifier_digit": 5,
+        "pair": 25,
+        "pair_str": "25",
+        "matches_ground_truth": true
+      },
+      "raw_int8_outputs": [
+        [
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          127,
+          -128,
+          -128,
+          -128,
+          -128
+        ],
+        [
+          -128,
+          -128,
+          127,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128
+        ]
+      ],
+      "dequantised_outputs": [
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.99609375,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.99609375,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      ]
+    },
+    {
+      "id": "android_stored:pair_36.png",
+      "source": "android_stored",
+      "image": "android/app/src/main/assets/test_images/pair_36.png",
+      "image_sha256": "8f74ac0688e51dd1fbb2b2969157597515461ef9198436b02c1758adf804cf78",
+      "image_shape": [
+        160,
+        160
+      ],
+      "ground_truth_pair": 36,
+      "input_normalised": {
+        "convention": "32x32 float32 in [0,1], ink=1, background=0",
+        "min": 0.0,
+        "max": 1.0,
+        "mean": 0.1406058669090271,
+        "ink_pixels_gt_0.5": 149,
+        "float32_sha256": "f05289a07ac8f133d4bb51cb77fd8ce769dd5a10368dd40f40075be3b7cd2b62",
+        "int8_sha256": "496279fc48fdf3067397faaf7a8ca04a1c0aaef49b45e95a950bc751fc87c350",
+        "int8_min": -128,
+        "int8_max": 127
+      },
+      "expected": {
+        "main_digit": 3,
+        "modifier_digit": 6,
+        "pair": 36,
+        "pair_str": "36",
+        "matches_ground_truth": true
+      },
+      "raw_int8_outputs": [
+        [
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          127,
+          -128,
+          -128,
+          -128
+        ],
+        [
+          -128,
+          -128,
+          -128,
+          127,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128
+        ]
+      ],
+      "dequantised_outputs": [
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.99609375,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.99609375,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      ]
+    },
+    {
+      "id": "android_stored:pair_42.png",
+      "source": "android_stored",
+      "image": "android/app/src/main/assets/test_images/pair_42.png",
+      "image_sha256": "ac9945a40ad36b5806db1123bdc1f59782d1c499cd8cc9cc77fafffb726817d7",
+      "image_shape": [
+        160,
+        160
+      ],
+      "ground_truth_pair": 42,
+      "input_normalised": {
+        "convention": "32x32 float32 in [0,1], ink=1, background=0",
+        "min": 0.0,
+        "max": 1.0,
+        "mean": 0.1286803036928177,
+        "ink_pixels_gt_0.5": 135,
+        "float32_sha256": "3d3947c648c0389f74805a6de383cebf241e20cc3dc0658cf5612c7b19f5683c",
+        "int8_sha256": "1dd99294d74d7f0e5c9b8ad23868ba1ee432cbb3f305ef9553739ed9d67d2a79",
+        "int8_min": -128,
+        "int8_max": 127
+      },
+      "expected": {
+        "main_digit": 4,
+        "modifier_digit": 2,
+        "pair": 42,
+        "pair_str": "42",
+        "matches_ground_truth": true
+      },
+      "raw_int8_outputs": [
+        [
+          -128,
+          -128,
+          127,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128
+        ],
+        [
+          -128,
+          -128,
+          -128,
+          -128,
+          127,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128
+        ]
+      ],
+      "dequantised_outputs": [
+        [
+          0.0,
+          0.0,
+          0.99609375,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.99609375,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      ]
+    },
+    {
+      "id": "android_stored:pair_58.png",
+      "source": "android_stored",
+      "image": "android/app/src/main/assets/test_images/pair_58.png",
+      "image_sha256": "14cd9eaaf4da2f6433f625fe4e19a0a1d86988a52a8c9924e4bcc44a239dfef0",
+      "image_shape": [
+        160,
+        160
+      ],
+      "ground_truth_pair": 58,
+      "input_normalised": {
+        "convention": "32x32 float32 in [0,1], ink=1, background=0",
+        "min": 0.0,
+        "max": 1.0,
+        "mean": 0.13428309559822083,
+        "ink_pixels_gt_0.5": 136,
+        "float32_sha256": "3e6346229fc8b4b64226188d900802eeee7375c6b0b98aa3ee66bcab832082e5",
+        "int8_sha256": "f4f90540fe51f0eb721c7b987b68ff52add97c2c585c24c49aec04bc0cd2f0c9",
+        "int8_min": -128,
+        "int8_max": 127
+      },
+      "expected": {
+        "main_digit": 5,
+        "modifier_digit": 8,
+        "pair": 58,
+        "pair_str": "58",
+        "matches_ground_truth": true
+      },
+      "raw_int8_outputs": [
+        [
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          127,
+          -128
+        ],
+        [
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          127,
+          -128,
+          -128,
+          -128,
+          -128
+        ]
+      ],
+      "dequantised_outputs": [
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.99609375,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.99609375,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      ]
+    },
+    {
+      "id": "android_stored:pair_70.png",
+      "source": "android_stored",
+      "image": "android/app/src/main/assets/test_images/pair_70.png",
+      "image_sha256": "5942cd545afc0fe20326df41dc911dd0cd22acbb7f9345b0496dc001fccc98df",
+      "image_shape": [
+        160,
+        160
+      ],
+      "ground_truth_pair": 70,
+      "input_normalised": {
+        "convention": "32x32 float32 in [0,1], ink=1, background=0",
+        "min": 0.0,
+        "max": 1.0,
+        "mean": 0.11398207396268845,
+        "ink_pixels_gt_0.5": 115,
+        "float32_sha256": "b5db94a842edd0121db281b05f49c239ac3dc0d1c364634b5a398120df03444e",
+        "int8_sha256": "4479c3d5ee82447ac27ca8a30d8b905eb48ac629c7eee081ed1f973539ecaae0",
+        "int8_min": -128,
+        "int8_max": 127
+      },
+      "expected": {
+        "main_digit": 7,
+        "modifier_digit": 0,
+        "pair": 70,
+        "pair_str": "70",
+        "matches_ground_truth": true
+      },
+      "raw_int8_outputs": [
+        [
+          127,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128
+        ],
+        [
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          127,
+          -128,
+          -128
+        ]
+      ],
+      "dequantised_outputs": [
+        [
+          0.99609375,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.99609375,
+          0.0,
+          0.0
+        ]
+      ]
+    },
+    {
+      "id": "android_stored:pair_81.png",
+      "source": "android_stored",
+      "image": "android/app/src/main/assets/test_images/pair_81.png",
+      "image_sha256": "f146a7436118f3aed167285643ec058541e9606c282d33611f4dffd6e59b5969",
+      "image_shape": [
+        160,
+        160
+      ],
+      "ground_truth_pair": 81,
+      "input_normalised": {
+        "convention": "32x32 float32 in [0,1], ink=1, background=0",
+        "min": 0.0,
+        "max": 1.0,
+        "mean": 0.1178385466337204,
+        "ink_pixels_gt_0.5": 118,
+        "float32_sha256": "7a26f399b7069ef6fe4b4bd1df3c0ca32a6ca82976b83f7a598ad8ec8cce2865",
+        "int8_sha256": "876bc2c33abc76f95b582d4c016569e7818fef6a790e985c3f13b5e7a99d2f96",
+        "int8_min": -128,
+        "int8_max": 127
+      },
+      "expected": {
+        "main_digit": 8,
+        "modifier_digit": 1,
+        "pair": 81,
+        "pair_str": "81",
+        "matches_ground_truth": true
+      },
+      "raw_int8_outputs": [
+        [
+          -128,
+          127,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128
+        ],
+        [
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          127,
+          -128
+        ]
+      ],
+      "dequantised_outputs": [
+        [
+          0.0,
+          0.99609375,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.99609375,
+          0.0
+        ]
+      ]
+    },
+    {
+      "id": "android_stored:pair_99.png",
+      "source": "android_stored",
+      "image": "android/app/src/main/assets/test_images/pair_99.png",
+      "image_sha256": "07be1526a8f85c1a11731e46a0d6a7a236050c2bf48b174fb59f8b62b80b1488",
+      "image_shape": [
+        160,
+        160
+      ],
+      "ground_truth_pair": 99,
+      "input_normalised": {
+        "convention": "32x32 float32 in [0,1], ink=1, background=0",
+        "min": 0.0,
+        "max": 1.0,
+        "mean": 0.1475834846496582,
+        "ink_pixels_gt_0.5": 157,
+        "float32_sha256": "961755c437a91563411568bfbed576c6d2ae23aa382492706e8d1bab5f4c98fe",
+        "int8_sha256": "51d813c0e71e3adcb5519b7845da25857843ec57aae09fd30f7f5444896bc39c",
+        "int8_min": -128,
+        "int8_max": 127
+      },
+      "expected": {
+        "main_digit": 9,
+        "modifier_digit": 9,
+        "pair": 99,
+        "pair_str": "99",
+        "matches_ground_truth": true
+      },
+      "raw_int8_outputs": [
+        [
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          127
+        ],
+        [
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          127
+        ]
+      ],
+      "dequantised_outputs": [
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.99609375
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.99609375
+        ]
+      ]
+    },
+    {
+      "id": "extra:pair_01.png",
+      "source": "extra",
+      "image": "tests/cross_platform/extra_images/pair_01.png",
+      "image_sha256": "8ce277d18808581aa3fcd4e2012d22792e4692c9106665003c931e170ea4cb87",
+      "image_shape": [
+        160,
+        160
+      ],
+      "ground_truth_pair": 1,
+      "input_normalised": {
+        "convention": "32x32 float32 in [0,1], ink=1, background=0",
+        "min": 0.0,
+        "max": 1.0,
+        "mean": 0.11931679397821426,
+        "ink_pixels_gt_0.5": 117,
+        "float32_sha256": "8dbfd338fe809df21722ce55c1af56873b41f8be069834a50e63625c8c3c7033",
+        "int8_sha256": "46e56c7ee5b8a359b0013df9d27d64d68458652357dd5bce16e43991419458ca",
+        "int8_min": -128,
+        "int8_max": 127
+      },
+      "expected": {
+        "main_digit": 0,
+        "modifier_digit": 1,
+        "pair": 1,
+        "pair_str": "01",
+        "matches_ground_truth": true
+      },
+      "raw_int8_outputs": [
+        [
+          -128,
+          127,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128
+        ],
+        [
+          127,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128
+        ]
+      ],
+      "dequantised_outputs": [
+        [
+          0.0,
+          0.99609375,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.99609375,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      ]
+    },
+    {
+      "id": "extra:pair_19.png",
+      "source": "extra",
+      "image": "tests/cross_platform/extra_images/pair_19.png",
+      "image_sha256": "7bc79e57ab2c248a6ff0fb0362a96dfaceb88b2fab0fc6bf7ea77c97ca4c4bcc",
+      "image_shape": [
+        160,
+        160
+      ],
+      "ground_truth_pair": 19,
+      "input_normalised": {
+        "convention": "32x32 float32 in [0,1], ink=1, background=0",
+        "min": 0.0,
+        "max": 1.0,
+        "mean": 0.09773284196853638,
+        "ink_pixels_gt_0.5": 101,
+        "float32_sha256": "d6bca55a29d02442c8547c4b4c33db774aff6cd88d0865ec75e65a4dbb58a2da",
+        "int8_sha256": "0678850df266b8ba9a0aee3bf7ddec564f3ffb820020fdab681292196e22e052",
+        "int8_min": -128,
+        "int8_max": 127
+      },
+      "expected": {
+        "main_digit": 1,
+        "modifier_digit": 9,
+        "pair": 19,
+        "pair_str": "19",
+        "matches_ground_truth": true
+      },
+      "raw_int8_outputs": [
+        [
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          127
+        ],
+        [
+          -128,
+          127,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128
+        ]
+      ],
+      "dequantised_outputs": [
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.99609375
+        ],
+        [
+          0.0,
+          0.99609375,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      ]
+    },
+    {
+      "id": "extra:pair_23.png",
+      "source": "extra",
+      "image": "tests/cross_platform/extra_images/pair_23.png",
+      "image_sha256": "8c28c897c884860ee7c0cc695e5c85bc913a0aa533b0d4099e29448d779e4a12",
+      "image_shape": [
+        160,
+        160
+      ],
+      "ground_truth_pair": 23,
+      "input_normalised": {
+        "convention": "32x32 float32 in [0,1], ink=1, background=0",
+        "min": 0.0,
+        "max": 1.0,
+        "mean": 0.12031249701976776,
+        "ink_pixels_gt_0.5": 120,
+        "float32_sha256": "b6654cf9820fa8a23816d4f00c438f3ddb63a850cfbe7f5173a24635b6c4f8cc",
+        "int8_sha256": "0807701be7461ca1136e8e66d8f0d735b69c16008c6018ef7e2bf277f29cd751",
+        "int8_min": -128,
+        "int8_max": 127
+      },
+      "expected": {
+        "main_digit": 2,
+        "modifier_digit": 3,
+        "pair": 23,
+        "pair_str": "23",
+        "matches_ground_truth": true
+      },
+      "raw_int8_outputs": [
+        [
+          -128,
+          -128,
+          -128,
+          127,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128
+        ],
+        [
+          -128,
+          -128,
+          127,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128
+        ]
+      ],
+      "dequantised_outputs": [
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.99609375,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.99609375,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      ]
+    },
+    {
+      "id": "extra:pair_34.png",
+      "source": "extra",
+      "image": "tests/cross_platform/extra_images/pair_34.png",
+      "image_sha256": "40023182f3d7b97adb8edd1ccabe6187b803f7d20bdf37935462fbfbf29217aa",
+      "image_shape": [
+        160,
+        160
+      ],
+      "ground_truth_pair": 34,
+      "input_normalised": {
+        "convention": "32x32 float32 in [0,1], ink=1, background=0",
+        "min": 0.0,
+        "max": 1.0,
+        "mean": 0.12098269909620285,
+        "ink_pixels_gt_0.5": 115,
+        "float32_sha256": "40b384af37ba81c864500aeadf146f2a00ec70cf8febae9f240cd09ea03e060e",
+        "int8_sha256": "03c2749120d5d1d27ce58a35dc8aa54fd33d5ddfe403cce076cf2ff1a09bdc6b",
+        "int8_min": -128,
+        "int8_max": 127
+      },
+      "expected": {
+        "main_digit": 3,
+        "modifier_digit": 4,
+        "pair": 34,
+        "pair_str": "34",
+        "matches_ground_truth": true
+      },
+      "raw_int8_outputs": [
+        [
+          -128,
+          -128,
+          -128,
+          -128,
+          127,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128
+        ],
+        [
+          -128,
+          -128,
+          -128,
+          127,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128
+        ]
+      ],
+      "dequantised_outputs": [
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.99609375,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.99609375,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      ]
+    },
+    {
+      "id": "extra:pair_45.png",
+      "source": "extra",
+      "image": "tests/cross_platform/extra_images/pair_45.png",
+      "image_sha256": "c44ae1011e2ab709209f5dc252ae0703ce3b47e3dcd8a69485319df49bd103e5",
+      "image_shape": [
+        160,
+        160
+      ],
+      "ground_truth_pair": 45,
+      "input_normalised": {
+        "convention": "32x32 float32 in [0,1], ink=1, background=0",
+        "min": 0.0,
+        "max": 1.0,
+        "mean": 0.1301700323820114,
+        "ink_pixels_gt_0.5": 138,
+        "float32_sha256": "fc27d9d652697a8f413678a9711bbfb9195811cd25cc28fbaef2b11ee63cba35",
+        "int8_sha256": "0763f600d4e8a8713b40bc499a88992c8a90cdfbfd6157e5ebddb63b0e8a5ee4",
+        "int8_min": -128,
+        "int8_max": 127
+      },
+      "expected": {
+        "main_digit": 4,
+        "modifier_digit": 5,
+        "pair": 45,
+        "pair_str": "45",
+        "matches_ground_truth": true
+      },
+      "raw_int8_outputs": [
+        [
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          127,
+          -128,
+          -128,
+          -128,
+          -128
+        ],
+        [
+          -128,
+          -128,
+          -128,
+          -128,
+          127,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128
+        ]
+      ],
+      "dequantised_outputs": [
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.99609375,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.99609375,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      ]
+    },
+    {
+      "id": "extra:pair_56.png",
+      "source": "extra",
+      "image": "tests/cross_platform/extra_images/pair_56.png",
+      "image_sha256": "ed446aec61a1057cbf76e0962a9b267391f4c927caf1f075125f28f376ae818d",
+      "image_shape": [
+        160,
+        160
+      ],
+      "ground_truth_pair": 56,
+      "input_normalised": {
+        "convention": "32x32 float32 in [0,1], ink=1, background=0",
+        "min": 0.0,
+        "max": 1.0,
+        "mean": 0.12469363212585449,
+        "ink_pixels_gt_0.5": 125,
+        "float32_sha256": "4822a67f7e15a5bc38610ec9d6d81009931e2d1dad925c36b3929e0ac878e73b",
+        "int8_sha256": "972fa595ba9b6ab89bb8534497ed46054569585b7dd310a4d9382555205fd16b",
+        "int8_min": -128,
+        "int8_max": 127
+      },
+      "expected": {
+        "main_digit": 5,
+        "modifier_digit": 6,
+        "pair": 56,
+        "pair_str": "56",
+        "matches_ground_truth": true
+      },
+      "raw_int8_outputs": [
+        [
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          127,
+          -128,
+          -128,
+          -128
+        ],
+        [
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          127,
+          -128,
+          -128,
+          -128,
+          -128
+        ]
+      ],
+      "dequantised_outputs": [
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.99609375,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.99609375,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      ]
+    },
+    {
+      "id": "extra:pair_67.png",
+      "source": "extra",
+      "image": "tests/cross_platform/extra_images/pair_67.png",
+      "image_sha256": "1c0c86e845b235dc299ec66fb31d0a5b29d93e237ce8a0d6731795f1da0f81b3",
+      "image_shape": [
+        160,
+        160
+      ],
+      "ground_truth_pair": 67,
+      "input_normalised": {
+        "convention": "32x32 float32 in [0,1], ink=1, background=0",
+        "min": 0.0,
+        "max": 1.0,
+        "mean": 0.129886656999588,
+        "ink_pixels_gt_0.5": 133,
+        "float32_sha256": "1d688ea28d3ccbd2bb0589324783d75f0e76346d121160ec2ef9e25e7fcef85b",
+        "int8_sha256": "d9aa6ca17ea05be5704181835fc52aa90ec61fc1cfb804895eaace31dc99a736",
+        "int8_min": -128,
+        "int8_max": 127
+      },
+      "expected": {
+        "main_digit": 6,
+        "modifier_digit": 7,
+        "pair": 67,
+        "pair_str": "67",
+        "matches_ground_truth": true
+      },
+      "raw_int8_outputs": [
+        [
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          127,
+          -128,
+          -128
+        ],
+        [
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          127,
+          -128,
+          -128,
+          -128
+        ]
+      ],
+      "dequantised_outputs": [
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.99609375,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.99609375,
+          0.0,
+          0.0,
+          0.0
+        ]
+      ]
+    },
+    {
+      "id": "extra:pair_78.png",
+      "source": "extra",
+      "image": "tests/cross_platform/extra_images/pair_78.png",
+      "image_sha256": "89b603a5e762aff875e3bc01f7a9c6d9a69fff4722ae3055decf3d750ce5cc5e",
+      "image_shape": [
+        160,
+        160
+      ],
+      "ground_truth_pair": 78,
+      "input_normalised": {
+        "convention": "32x32 float32 in [0,1], ink=1, background=0",
+        "min": 0.0,
+        "max": 1.0,
+        "mean": 0.13129979372024536,
+        "ink_pixels_gt_0.5": 135,
+        "float32_sha256": "a6fea8625e4c02eddc10f7221b371a660db5dbbbf1179c2f24982bc30b1841e3",
+        "int8_sha256": "d9bae6f48c01aae804656fcc745d2a24f41cfcd59ae8ce858274682a64c331d7",
+        "int8_min": -128,
+        "int8_max": 127
+      },
+      "expected": {
+        "main_digit": 7,
+        "modifier_digit": 8,
+        "pair": 78,
+        "pair_str": "78",
+        "matches_ground_truth": true
+      },
+      "raw_int8_outputs": [
+        [
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          127,
+          -128
+        ],
+        [
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          127,
+          -128,
+          -128
+        ]
+      ],
+      "dequantised_outputs": [
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.99609375,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.99609375,
+          0.0,
+          0.0
+        ]
+      ]
+    },
+    {
+      "id": "extra:pair_89.png",
+      "source": "extra",
+      "image": "tests/cross_platform/extra_images/pair_89.png",
+      "image_sha256": "26e91d3814a3f22b20e14ae6f7d079febe90c6f6a31029d875f7fc16f86087f0",
+      "image_shape": [
+        160,
+        160
+      ],
+      "ground_truth_pair": 89,
+      "input_normalised": {
+        "convention": "32x32 float32 in [0,1], ink=1, background=0",
+        "min": 0.0,
+        "max": 1.0,
+        "mean": 0.1409083902835846,
+        "ink_pixels_gt_0.5": 137,
+        "float32_sha256": "0c82df9534a7834a6ae6ea5a09f7546a73990b20881226bd07699206a6c45cc6",
+        "int8_sha256": "d585375e09931ea799f6c6136c0d046870672ff2abecb459954b77e7b7bb0d1a",
+        "int8_min": -128,
+        "int8_max": 127
+      },
+      "expected": {
+        "main_digit": 8,
+        "modifier_digit": 9,
+        "pair": 89,
+        "pair_str": "89",
+        "matches_ground_truth": true
+      },
+      "raw_int8_outputs": [
+        [
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          127
+        ],
+        [
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          127,
+          -128
+        ]
+      ],
+      "dequantised_outputs": [
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.99609375
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.99609375,
+          0.0
+        ]
+      ]
+    },
+    {
+      "id": "extra:pair_90.png",
+      "source": "extra",
+      "image": "tests/cross_platform/extra_images/pair_90.png",
+      "image_sha256": "9e1a1cd02a9b2b8452a6bfd789ecf5578e029dbc7afe3d0bb4e39bce8c32511a",
+      "image_shape": [
+        160,
+        160
+      ],
+      "ground_truth_pair": 90,
+      "input_normalised": {
+        "convention": "32x32 float32 in [0,1], ink=1, background=0",
+        "min": 0.0,
+        "max": 1.0,
+        "mean": 0.14317938685417175,
+        "ink_pixels_gt_0.5": 140,
+        "float32_sha256": "f0438a07c9357bc8fa9899a008414433790e8410af8681a6be2949050e73c64e",
+        "int8_sha256": "e399bf2188ea09d131edf1acb3e53708da8b1458c84fc3710fd2fb564c48f9c7",
+        "int8_min": -128,
+        "int8_max": 127
+      },
+      "expected": {
+        "main_digit": 9,
+        "modifier_digit": 0,
+        "pair": 90,
+        "pair_str": "90",
+        "matches_ground_truth": true
+      },
+      "raw_int8_outputs": [
+        [
+          127,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128
+        ],
+        [
+          -128,
+          -128,
+          -128,
+          -127,
+          -128,
+          -128,
+          -128,
+          -128,
+          -128,
+          127
+        ]
+      ],
+      "dequantised_outputs": [
+        [
+          0.99609375,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.00390625,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.99609375
+        ]
+      ]
+    }
+  ],
+  "summary": {
+    "n_cases": 20,
+    "n_matching_ground_truth": 20
+  }
+}
