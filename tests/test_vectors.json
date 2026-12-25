@@ -1,5 +1,5 @@
 {
-  "generated_by": "shared/node/make_vectors.mjs using installed @gole-number-system/gole-core (official, MIT)",
+  "generated_by": "Node script using installed @gole-number-system/gole-core (official, MIT); vectors bundled as tests/test_vectors.json",
   "gole_core_version": "1.0.0",
   "generated_date": "2026-12-25",
   "attribution": "Gole Number System™ by eSetu Solutions Pvt. Ltd. – https://www.esetu.in",
