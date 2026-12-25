@@ -5,7 +5,6 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -33,12 +32,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.Executors
-import kotlin.math.ceil
-import kotlin.math.exp
 import kotlin.math.max
-import kotlin.math.min
-import kotlin.math.roundToInt
-import kotlin.math.sqrt
 
 /**
  * Offline on-device benchmark for the two-head Gole pair recogniser.
@@ -54,14 +48,19 @@ import kotlin.math.sqrt
  *    tensor names StatefulPartitionedCall_1:1/:0 on 2026-12-25)
  *  - predicted pair = main * 10 + modifier, formatted "%02d"
  *
- * IMPORTANT preprocessing assumption: training-time preprocessing must be
- * matched before any accuracy number from this app means anything. The
- * constants below match training: dark glyph on light background,
- * luminance/255 then INVERTED so ink=1, background=0.
+ * Preprocessing matches training (src/common.py:normalise_glyph):
+ * Rec.601 luminance, ink-bbox crop (ink = luminance < 160, pad =
+ * max(2, 12% of max side)), square pad, resize to 32x32 (bilinear;
+ * Python uses PIL LANCZOS, so not pixel-identical), inverted ink=1.
+ * Pure logic lives in GoleLogic.kt and is host-unit-tested against
+ * tests/cross_platform_vectors.json. Camera captures assume a single
+ * glyph roughly filling the frame; there is no scene segmentation, so
+ * a busy background will corrupt the ink bbox.
  *
- * Honest status: this code was written on a machine with no JDK/Android
- * SDK. It has NOT been compiled, no APK exists, and it has NOT run on any
- * device. No latency/memory number in this repository comes from this app.
+ * Honest status (V2, 2026-12-25): debug APK built with JDK 17 +
+ * Android SDK 34 (see android/README.md for versions/hash). It has NOT
+ * run on a physical device; no latency/memory number in this
+ * repository comes from this app yet.
  */
 class MainActivity : AppCompatActivity() {
 
@@ -71,8 +70,6 @@ class MainActivity : AppCompatActivity() {
         private const val FALLBACK_SIZE = 32
         private const val WARMUP_RUNS = 10
         private const val TIMED_RUNS_PER_IMAGE = 50
-        private const val INVERT = true // training input is ink=1, background=0 (verified 2026-12-25)
-        private const val NORMALISE_TO_MINUS_ONE_PLUS_ONE = false
         private val IMAGE_EXTENSIONS = setOf("png", "jpg", "jpeg", "webp", "bmp")
     }
 
@@ -180,11 +177,18 @@ class MainActivity : AppCompatActivity() {
     private fun modelSummary(): String {
         val interp = requireInterpreter()
         val input = interp.getInputTensor(0)
+        val iq = input.quantizationParams()
         val outputs = (0 until interp.outputTensorCount).map { i ->
             val t = interp.getOutputTensor(i)
-            "out$i ${t.shape().joinToString("x")} ${t.dataType()}"
+            val sem = when (i) {
+                GoleLogic.RAW_INDEX_MODIFIER -> "modifier"
+                GoleLogic.RAW_INDEX_MAIN -> "main"
+                else -> "?"
+            }
+            "out$i($sem) ${t.shape().joinToString("x")} ${t.dataType()}"
         }
-        return "input ${input.shape().joinToString("x")} ${input.dataType()}, " +
+        return "input ${input.shape().joinToString("x")} ${input.dataType()} " +
+            "scale=${iq.scale} zp=${iq.zeroPoint}, " +
             outputs.joinToString(", ") + ", model $modelBytes bytes."
     }
 
@@ -210,22 +214,13 @@ class MainActivity : AppCompatActivity() {
         val interp = requireInterpreter()
         val inputTensor = interp.getInputTensor(0)
         val (height, width) = inputSize()
-        val scaled = Bitmap.createScaledBitmap(bitmap, width, height, true)
-
-        val pixels = IntArray(width * height)
-        scaled.getPixels(pixels, 0, width, 0, 0, width, height)
-        if (scaled !== bitmap) scaled.recycle()
-
-        val values = FloatArray(pixels.size)
-        for (i in pixels.indices) {
-            val p = pixels[i]
-            // Rec. 601 luminance, matching typical training pipelines.
-            var v = (0.299f * Color.red(p) + 0.587f * Color.green(p) +
-                0.114f * Color.blue(p)) / 255f
-            if (INVERT) v = 1f - v
-            if (NORMALISE_TO_MINUS_ONE_PLUS_ONE) v = v * 2f - 1f
-            values[i] = v
-        }
+        require(width == height) { "expected square input, got ${width}x$height" }
+        val pixels = IntArray(bitmap.width * bitmap.height)
+        bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+        // Ink-bbox normalisation + inversion (ink=1), as in training.
+        val values = GoleLogic.normaliseLuminance(
+            GoleLogic.luminance(pixels), bitmap.width, bitmap.height, width
+        )
 
         val bytesPerElement = when (inputTensor.dataType()) {
             DataType.FLOAT32 -> 4
@@ -240,26 +235,17 @@ class MainActivity : AppCompatActivity() {
         for (v in values) {
             when (inputTensor.dataType()) {
                 DataType.FLOAT32 -> buffer.putFloat(v)
-                DataType.INT8 -> {
-                    val q = quantise(v, quant.scale, quant.zeroPoint)
-                    buffer.put(q.coerceIn(-128, 127).toByte())
-                }
-                DataType.UINT8 -> {
-                    val q = quantise(v, quant.scale, quant.zeroPoint)
-                    buffer.put(q.coerceIn(0, 255).toByte())
-                }
+                DataType.INT8 -> buffer.put(
+                    GoleLogic.quantiseInt8(v, quant.scale, quant.zeroPoint).toByte()
+                )
+                DataType.UINT8 -> buffer.put(
+                    GoleLogic.quantiseUint8(v, quant.scale, quant.zeroPoint).toByte()
+                )
                 else -> Unit // unreachable, guarded above
             }
         }
         buffer.rewind()
         return buffer
-    }
-
-    private fun quantise(value: Float, scale: Float, zeroPoint: Int): Int {
-        // A scale of 0 means the tensor carries no quantisation params
-        // (e.g. a float model mislabelled); fall back to plain 0-255.
-        return if (scale > 0f) (value / scale).roundToInt() + zeroPoint
-        else (value * 255f).roundToInt()
     }
 
     // ------------------------------------------------------------- inference
@@ -294,8 +280,8 @@ class MainActivity : AppCompatActivity() {
         for (i in 0 until elements) {
             scores[i] = when (tensor.dataType()) {
                 DataType.FLOAT32 -> buffer.float
-                DataType.INT8 -> dequantise(buffer.get().toInt(), quant.scale, quant.zeroPoint)
-                DataType.UINT8 -> dequantise(
+                DataType.INT8 -> GoleLogic.dequantise(buffer.get().toInt(), quant.scale, quant.zeroPoint)
+                DataType.UINT8 -> GoleLogic.dequantise(
                     buffer.get().toInt() and 0xFF, quant.scale, quant.zeroPoint
                 )
                 else -> throw IllegalStateException(
@@ -305,9 +291,6 @@ class MainActivity : AppCompatActivity() {
         }
         return scores
     }
-
-    private fun dequantise(q: Int, scale: Float, zeroPoint: Int): Float =
-        if (scale > 0f) (q - zeroPoint) * scale else q.toFloat()
 
     /** One inference. Returns prediction plus pure interpreter time in ns. */
     private fun inferOnce(input: ByteBuffer): Pair<Prediction, Long> {
@@ -327,26 +310,11 @@ class MainActivity : AppCompatActivity() {
         val modifierScores = readScores(interp.getOutputTensor(0), rawBuffers[0])
         val mainScores = readScores(interp.getOutputTensor(1), rawBuffers[1])
         return Prediction(
-            mainDigit = argmax(mainScores),
-            modifierDigit = argmax(modifierScores),
+            mainDigit = GoleLogic.argmax(mainScores),
+            modifierDigit = GoleLogic.argmax(modifierScores),
             mainScores = mainScores,
             modifierScores = modifierScores
         ) to elapsedNs
-    }
-
-    private fun argmax(scores: FloatArray): Int {
-        var best = 0
-        for (i in 1 until scores.size) if (scores[i] > scores[best]) best = i
-        return best
-    }
-
-    /** Softmax probability of the winning class (scores may be logits). */
-    private fun topSoftmax(scores: FloatArray): Double {
-        if (scores.isEmpty()) return 0.0
-        val m = scores.maxOrNull() ?: 0f
-        var sum = 0.0
-        for (s in scores) sum += exp((s - m).toDouble())
-        return if (sum > 0) 1.0 / sum else 0.0
     }
 
     // ------------------------------------------------------------- benchmark
@@ -459,26 +427,8 @@ class MainActivity : AppCompatActivity() {
 
     // ----------------------------------------------------------------- stats
 
-    private data class LatencyStats(
-        val count: Int, val avgMs: Double, val medianMs: Double,
-        val p95Ms: Double, val minMs: Double, val maxMs: Double, val stdMs: Double
-    )
-
-    private fun latencyStats(valuesMs: List<Double>): LatencyStats {
-        require(valuesMs.isNotEmpty()) { "No latency samples" }
-        val sorted = valuesMs.sorted()
-        val avg = valuesMs.average()
-        val median = if (sorted.size % 2 == 1) sorted[sorted.size / 2]
-        else (sorted[sorted.size / 2 - 1] + sorted[sorted.size / 2]) / 2.0
-        // Nearest-rank p95.
-        val p95Index = min(sorted.size - 1, max(0, ceil(0.95 * sorted.size).toInt() - 1))
-        val variance = valuesMs.sumOf { (it - avg) * (it - avg) } / valuesMs.size
-        return LatencyStats(
-            count = valuesMs.size, avgMs = avg, medianMs = median,
-            p95Ms = sorted[p95Index], minMs = sorted.first(),
-            maxMs = sorted.last(), stdMs = sqrt(variance)
-        )
-    }
+    private fun latencyStats(valuesMs: List<Double>): GoleLogic.LatencyStats =
+        GoleLogic.latencyStats(valuesMs)
 
     private fun memorySnapshot(): JSONObject {
         val runtime = Runtime.getRuntime()
@@ -528,23 +478,39 @@ class MainActivity : AppCompatActivity() {
                 put("bytes", modelBytes)
                 put("input_shape", JSONArray(inputTensor.shape().toList()))
                 put("input_dtype", inputTensor.dataType().toString())
+                put("input_quantization", JSONObject().apply {
+                    val q = inputTensor.quantizationParams()
+                    put("scale", q.scale.toDouble())
+                    put("zero_point", q.zeroPoint)
+                })
                 put("output_count", interp.outputTensorCount)
                 put("outputs", JSONArray().apply {
                     for (i in 0 until interp.outputTensorCount) {
                         val t = interp.getOutputTensor(i)
                         put(JSONObject().apply {
-                            put("index", i)
+                            put("raw_index", i)
+                            put("semantics", when (i) {
+                                GoleLogic.RAW_INDEX_MODIFIER -> "modifier (units)"
+                                GoleLogic.RAW_INDEX_MAIN -> "main (tens)"
+                                else -> "unknown"
+                            })
+                            put("name", t.name())
                             put("shape", JSONArray(t.shape().toList()))
                             put("dtype", t.dataType().toString())
+                            val q = t.quantizationParams()
+                            put("quantization_scale", q.scale.toDouble())
+                            put("quantization_zero_point", q.zeroPoint)
                         })
                     }
                 })
                 put("threads", 1)
                 put("nnapi", false)
                 put("preprocessing", JSONObject().apply {
-                    put("grayscale", "rec601_luminance/255")
-                    put("invert", INVERT)
-                    put("normalise_minus_one_plus_one", NORMALISE_TO_MINUS_ONE_PLUS_ONE)
+                    put("grayscale", "rec601_luminance 0..255")
+                    put("ink_bbox", "luminance<160, pad=max(2,12% of max side), square pad 255")
+                    put("resize", "bilinear to input size (Python reference: PIL LANCZOS)")
+                    put("invert", true)
+                    put("convention", "ink=1, background=0")
                 })
             })
             put("protocol", JSONObject().apply {
@@ -562,8 +528,8 @@ class MainActivity : AppCompatActivity() {
                         put("predicted_pair", r.prediction.pair)
                         put("main_digit", r.prediction.mainDigit)
                         put("modifier_digit", r.prediction.modifierDigit)
-                        put("main_top_softmax", topSoftmax(r.prediction.mainScores))
-                        put("modifier_top_softmax", topSoftmax(r.prediction.modifierScores))
+                        put("main_top_softmax", GoleLogic.topSoftmax(r.prediction.mainScores))
+                        put("modifier_top_softmax", GoleLogic.topSoftmax(r.prediction.modifierScores))
                         put("main_scores", JSONArray(r.prediction.mainScores.toList()))
                         put("modifier_scores", JSONArray(r.prediction.modifierScores.toList()))
                         put("preprocess_ms", r.preprocessMs)
@@ -587,8 +553,8 @@ class MainActivity : AppCompatActivity() {
                 listOf(
                     r.name, r.prediction.pair, r.prediction.mainDigit,
                     r.prediction.modifierDigit,
-                    "%.6f".format(Locale.US, topSoftmax(r.prediction.mainScores)),
-                    "%.6f".format(Locale.US, topSoftmax(r.prediction.modifierScores)),
+                    "%.6f".format(Locale.US, GoleLogic.topSoftmax(r.prediction.mainScores)),
+                    "%.6f".format(Locale.US, GoleLogic.topSoftmax(r.prediction.modifierScores)),
                     "%.4f".format(Locale.US, r.preprocessMs), s.count,
                     "%.4f".format(Locale.US, s.avgMs),
                     "%.4f".format(Locale.US, s.medianMs),
@@ -604,7 +570,7 @@ class MainActivity : AppCompatActivity() {
         return jsonFile to csvFile
     }
 
-    private fun statsJson(s: LatencyStats): JSONObject = JSONObject().apply {
+    private fun statsJson(s: GoleLogic.LatencyStats): JSONObject = JSONObject().apply {
         put("count", s.count)
         put("avg_ms", s.avgMs)
         put("median_ms", s.medianMs)
@@ -638,12 +604,12 @@ class MainActivity : AppCompatActivity() {
         return sb.toString()
     }
 
-    private fun formatImageResult(r: ImageResult, s: LatencyStats): String =
+    private fun formatImageResult(r: ImageResult, s: GoleLogic.LatencyStats): String =
         "${r.name}: pair=${r.prediction.pair} " +
             "(main=${r.prediction.mainDigit} p=%.3f, modifier=${r.prediction.modifierDigit} p=%.3f) "
                 .format(
-                    Locale.US, topSoftmax(r.prediction.mainScores),
-                    topSoftmax(r.prediction.modifierScores)
+                    Locale.US, GoleLogic.topSoftmax(r.prediction.mainScores),
+                    GoleLogic.topSoftmax(r.prediction.modifierScores)
                 ) +
             "preprocess=%.3f ms, latency avg=%.3f median=%.3f p95=%.3f ms (n=%d)"
                 .format(Locale.US, r.preprocessMs, s.avgMs, s.medianMs, s.p95Ms, s.count)
