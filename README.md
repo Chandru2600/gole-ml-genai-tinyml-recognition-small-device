@@ -1,8 +1,8 @@
 # Gole ML — TinyML Recognition on a Small Device (Q2)
 
-## [Gole Studio 1.1 for Android](https://github.com/Chandru2600/gole-ml-genai-tinyml-recognition-small-device/tree/main/studio)
+## [Gole Studio 1.2 for Android](https://github.com/Chandru2600/gole-ml-genai-tinyml-recognition-small-device/tree/main/studio)
 
-Try the offline Android app with the parcel reader, TinyML benchmark and writing pad. The original benchmark project remains in `android/`. [Installation and source code](https://github.com/Chandru2600/gole-ml-genai-tinyml-recognition-small-device/tree/main/studio).
+Try the offline Android app with the parcel reader, TinyML benchmark, automatic photo cropping and writing pad. The original benchmark project remains in `android/`. [Installation and source code](https://github.com/Chandru2600/gole-ml-genai-tinyml-recognition-small-device/tree/main/studio).
 
 ## Dataset Preview
 

@@ -3,9 +3,9 @@ from pathlib import Path
 import hashlib
 import tempfile
 
-EXPECTED = "87270f8f1ff363e911b893d05f177435cdf7545f94e10056bba9de2961e3559b"
+EXPECTED = "624d5e5682af7472d586e937f427ca9dfdd86a1c122948cc1d9eac440d0bf3a6"
 ROOT = Path(__file__).resolve().parent
-APK = "GoleStudio_1.1.apk"
+APK = "GoleStudio_1.2.apk"
 
 def main():
     dest = ROOT / APK
